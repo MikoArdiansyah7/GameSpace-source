@@ -44,6 +44,9 @@ class MainActivity : Activity() {
     private val REQ_MUSIC = 100
     private val REQ_HERO = 200
     private val REQ_DIR = 300
+    private val REQ_VIDEO = 402
+    private val REQ_BACKUP = 403
+    private val REQ_RESTORE = 404
     private val recListener: () -> Unit = { runOnUiThread { if (tab == 2) render() } }
     private lateinit var root: FrameLayout
     private var tab = 0
@@ -52,6 +55,11 @@ class MainActivity : Activity() {
     private val ins = intArrayOf(0, 0, 0, 0)
     private var imeBottom = 0
     private var bodyView: LinearLayout? = null
+    private lateinit var host: FrameLayout
+    private var introLayer: VideoLayer? = null
+    private var previewLayer: VideoLayer? = null
+    private var pendingStartup = false
+    private var backCb: android.window.OnBackInvokedCallback? = null
     private val apps = ArrayList<AppItem>()
     private val selected = LinkedHashSet<String>()
     private val permListener = Shizuku.OnRequestPermissionResultListener { _, _ -> runOnUiThread { render() } }
@@ -83,25 +91,25 @@ class MainActivity : Activity() {
             }
             i
         }
-        setContentView(root)
+        host = FrameLayout(this)
+        host.addView(root, FrameLayout.LayoutParams(-1, -1))
+        setContentView(host)
         try { Shizuku.addRequestPermissionResultListener(permListener) } catch (_: Throwable) {}
         try { Shizuku.addBinderReceivedListenerSticky(binderListener) } catch (_: Throwable) {}
         render()
         loadApps()
-        root.post { maybeWhatsNew(); autoCheckUpdate() }
+        // intro hanya saat aplikasi benar-benar dibuka (bukan saat layar diputar atau kembali dari latar)
+        if (b == null && Prefs.bool(this, "intro_on", true)) showIntro()
+        root.post { if (introLayer == null) afterStartup() else pendingStartup = true }
     }
 
     override fun onStart() {
         super.onStart()
         RecorderService.listeners.add(recListener)
         Dex2oat.listeners.add(dexListener)
-        // musik otomatis dari slot pilihan saat aplikasi dibuka
-        if (Prefs.bool(this, "mus_auto", true) && !Music.userPaused) {
-            if (Music.current >= 0) Music.resume()
-            else {
-                val i = if (Music.filled(this, Music.selected(this))) Music.selected(this) else Music.firstFilled(this)
-                if (i >= 0) Music.play(this, i)
-            }
+        if (introLayer == null) {
+            startAutoMusic()
+            if (pendingStartup) { pendingStartup = false; afterStartup() }   // intro terpotong saat aplikasi ke latar: jalankan sekarang
         }
     }
 
@@ -109,6 +117,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        if (introLayer != null) { endIntroNow(); pendingStartup = true }
+        closePreviewNow()
         RecorderService.listeners.remove(recListener)
         Dex2oat.listeners.remove(dexListener)
         root.removeCallbacks(recTick)
@@ -133,6 +143,21 @@ class MainActivity : Activity() {
             Music.userPaused = false
             if (!Music.play(this, pendingSlot)) Toast.makeText(this, "Lagu tidak bisa diputar, coba file lain", Toast.LENGTH_LONG).show()
             render()
+        } else if (req == REQ_VIDEO) {
+            if (!VideoPick.isVideoMime(contentResolver.getType(uri))) {
+                Toast.makeText(this, "File harus berupa video (hanya satu video)", Toast.LENGTH_LONG).show()
+                return
+            }
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Throwable) {}
+            val old = Prefs.str(this, "idle_video")
+            if (old.isNotEmpty() && old != uri.toString()) try { contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Throwable) {}
+            Prefs.setStr(this, "idle_video", uri.toString()); Prefs.setStr(this, "idle_video_name", displayName(uri))
+            vidMetaFor = ""; vidMeta = null; vidThumb = null
+            render()
+        } else if (req == REQ_BACKUP) {
+            doBackup(uri)
+        } else if (req == REQ_RESTORE) {
+            doRestore(uri)
         } else if (req == REQ_DIR) {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Throwable) {}
             Prefs.setStr(this, "rec_dir", uri.toString())
@@ -922,11 +947,15 @@ class MainActivity : Activity() {
         set.addView(switchRow("Redup otomatis saat idle", "Tanpa sentuhan: layar redup & FPS 60. Sentuh lagi = normal", "auto_dim", true))
         val idleLabels = listOf("3 menit", "4 menit", "5 menit")
         set.addView(pills(idleLabels, (Prefs.int(this, "idle_min", 4) - 3).coerceIn(0, 2)) { Prefs.setInt(this, "idle_min", it + 3); render() }, lpTop(2))
+        set.addView(idleVideoSettings())
         set.addView(switchRow("Boost RAM otomatis (Performa/Turbo)", "Bersihkan app latar saat game dibuka", "auto_boost", true))
         set.addView(switchRow("Rekam performa otomatis", "Mulai merekam FPS/suhu begitu game dibuka", "auto_rec", false))
         set.addView(switchRow("Pulihkan setelan saat keluar game", "Kembalikan semua yang diubah Game Space", "auto_restore", true))
         set.addView(switchRow("Selalu tampilkan knob (uji coba)", "Knob/HUD muncul walau tidak sedang di game", "always", false))
         set.addView(switchRow("Mulai otomatis saat HP menyala", "Layanan siap tanpa membuka aplikasi (Shizuku tetap perlu dinyalakan)", "boot_start", false))
+        set.addView(switchRow("Intro saat membuka aplikasi", "Putar video animasi Game Space (di-crop memenuhi layar). Ketuk untuk melewati", "intro_on", true))
+        set.addView(switchRow("Suara intro", "Mainkan suara dari video intro", "intro_sound", true))
+        set.addView(btn("Putar intro sekarang", false, Ic.PLAY) { showIntro() }, lpTop(6))
         set.addView(switchRow("Knob berwarna RGB saat merekam layar", "Knob (tombol panel Space) berganti warna dan tetap tampil selama perekaman layar berjalan, supaya kelihatan sekilas bahwa sedang merekam", "knob_rgb", true))
         set.addView(tv("Pengingat istirahat (menit)", 12.5f, Pal.TEXT, true), lpTop(12))
         val brkVals = intArrayOf(0, 30, 45, 60, 90, 120)
@@ -959,6 +988,8 @@ class MainActivity : Activity() {
         col.addView(bgCard(), lpTop(10))
         col.addView(comboCard(), lpTop(10))
         col.addView(autoTapCard(), lpTop(10))
+        col.addView(backupCard(), lpTop(10))
+        col.addView(supportCard(), lpTop(10))
 
         val tools = card(14)
         tools.addView(sectionTitle("Alat"))
@@ -1795,6 +1826,336 @@ class MainActivity : Activity() {
         return c
     }
 
+    // ───────── intro, pratinjau & pengaturan layar redup video ─────────
+    private var vidMetaFor = ""
+    private var vidMeta: Triple<Long, Int, Int>? = null
+    private var vidThumb: android.graphics.Bitmap? = null
+
+    /** Sembunyikan bilah sistem selama intro (Android 11+; sebelumnya bilah tetap tampil). */
+    private fun setBarsHidden(hide: Boolean) {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            val c = window.insetsController ?: return
+            if (hide) { c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(WindowInsets.Type.systemBars()) }
+            else c.show(WindowInsets.Type.systemBars())
+        } catch (_: Throwable) {}
+    }
+
+    /** Android 13+ (target 36): tombol kembali dikirim lewat OnBackInvokedCallback, jadi didaftarkan hanya selama ada lapisan video. */
+    private fun updateBack() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val need = introLayer != null || previewLayer != null
+        if (need && backCb == null) {
+            val cb = android.window.OnBackInvokedCallback { closeTopLayer() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            backCb = cb
+        } else if (!need && backCb != null) {
+            try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCb!!) } catch (_: Throwable) {}
+            backCb = null
+        }
+    }
+
+    private fun closeTopLayer(): Boolean {
+        if (previewLayer != null) { closePreview(); return true }
+        if (introLayer != null) { endIntro(); return true }
+        return false
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { if (!closeTopLayer()) super.onBackPressed() }
+
+    private fun afterStartup() { maybeWhatsNew(); autoCheckUpdate() }
+
+    private fun startAutoMusic() {
+        // musik otomatis dari slot pilihan saat aplikasi dibuka (menunggu intro selesai agar suaranya tidak bertumpuk)
+        if (Prefs.bool(this, "mus_auto", true) && !Music.userPaused) {
+            if (Music.current >= 0) Music.resume()
+            else {
+                val i = if (Music.filled(this, Music.selected(this))) Music.selected(this) else Music.firstFilled(this)
+                if (i >= 0) Music.play(this, i)
+            }
+        }
+    }
+
+    private fun showIntro() {
+        if (introLayer != null) return
+        if (Music.playing) Music.pause()
+        val v = VideoLayer(this)
+        v.fit = VideoFit.CROP          // intro selalu di-crop memenuhi layar
+        v.align = VideoFit.CENTER
+        v.loop = false
+        v.volume = IdleLogic.volume(100, Prefs.bool(this, "intro_sound", true))
+        v.setRaw(R.raw.intro)
+        v.setCaption("Ketuk untuk lewati", false)
+        v.onCompleted = { endIntro() }
+        v.onFail = { endIntro() }
+        v.onTap = { endIntro() }
+        host.addView(v, FrameLayout.LayoutParams(-1, -1))
+        introLayer = v
+        setBarsHidden(true)
+        updateBack()
+    }
+
+    private fun endIntro() {
+        val v = introLayer ?: return
+        introLayer = null
+        setBarsHidden(false)
+        updateBack()
+        v.animate().alpha(0f).setDuration(260).withEndAction { try { host.removeView(v) } catch (_: Throwable) {}; v.release() }.start()
+        if (pendingStartup) { pendingStartup = false; afterStartup() }
+        startAutoMusic()
+    }
+
+    /** Tanpa animasi (mis. aplikasi ke latar saat intro masih berjalan). Pekerjaan awal ditunda sampai aplikasi tampil lagi. */
+    private fun endIntroNow() {
+        val v = introLayer ?: return
+        introLayer = null
+        setBarsHidden(false)
+        updateBack()
+        try { host.removeView(v) } catch (_: Throwable) {}
+        v.release()
+    }
+
+    private fun idleVideoUri(): Uri? { val s = Prefs.str(this, "idle_video"); return if (s.isEmpty()) null else try { Uri.parse(s) } catch (_: Throwable) { null } }
+
+    private fun previewIdle() {
+        if (previewLayer != null) return
+        val u = idleVideoUri()
+        if (u == null) { Toast.makeText(this, "Pilih video dulu", Toast.LENGTH_SHORT).show(); return }
+        if (Music.playing) Music.pause()
+        val v = VideoLayer(this)
+        v.applyIdleSettings(this, u)
+        v.onSwipeUp = { closePreview() }
+        v.onFail = { why -> Toast.makeText(this, "Video tidak bisa dimuat ($why)", Toast.LENGTH_LONG).show(); closePreview() }
+        host.addView(v, FrameLayout.LayoutParams(-1, -1))
+        previewLayer = v
+        updateBack()
+    }
+
+    private fun closePreview() {
+        val v = previewLayer ?: return
+        previewLayer = null
+        updateBack()
+        v.dismissUp { try { host.removeView(v) } catch (_: Throwable) {}; v.release() }
+        startAutoMusic()
+    }
+
+    private fun closePreviewNow() {
+        val v = previewLayer ?: return
+        previewLayer = null
+        updateBack()
+        try { host.removeView(v) } catch (_: Throwable) {}
+        v.release()
+    }
+
+    private fun idleVideoSettings(): View {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        val mode = Prefs.int(this, "idle_mode", IdleLogic.MODE_PLAIN).coerceIn(0, 1)
+        c.addView(sTitle("Mode redup"), lpTop(12))
+        c.addView(pillGrid(listOf("Biasa", "Video + FPS 60"), mode, 2) { Prefs.setInt(this, "idle_mode", it); render() }, lpTop(6))
+        if (mode == IdleLogic.MODE_PLAIN) {
+            c.addView(sNote("Biasa: layar redup dan FPS 60, sentuh layar untuk kembali normal. Tanpa video."), lpTop(6))
+            return c
+        }
+        c.addView(sNote("Video + FPS 60: saat idle layar redup dan FPS turun ke 60 seperti biasa, ditambah satu video pilihan Anda yang diputar berulang dengan suara. " +
+            "Geser ke atas untuk membuka atau melanjutkan game. Butuh izin 'Tampil di atas aplikasi lain'. " +
+            "Bila video belum dipilih atau gagal dimuat, otomatis memakai mode Biasa."), lpTop(6))
+        c.addView(videoInfoRow(), lpTop(10))
+        if (Prefs.str(this, "idle_video").isEmpty()) return c
+
+        val dm = resources.displayMetrics
+        val scrW = Math.max(dm.widthPixels, dm.heightPixels)
+        val scrH = Math.min(dm.widthPixels, dm.heightPixels)
+        val vm = if (vidMetaFor == Prefs.str(this, "idle_video")) vidMeta else null
+
+        val fit = Prefs.int(this, "idle_fit", VideoFit.CROP).coerceIn(0, 1)
+        c.addView(sTitle("Ukuran video di layar"), lpTop(12))
+        c.addView(pillGrid(listOf("Crop (isi layar)", "Sesuai video"), fit, 2) { Prefs.setInt(this, "idle_fit", it); render() }, lpTop(6))
+        c.addView(sNote(VideoFit.note(fit, vm?.second ?: 0, vm?.third ?: 0, scrW, scrH)), lpTop(6))
+
+        val align = Prefs.int(this, "idle_align", VideoFit.LEFT).coerceIn(0, 2)
+        c.addView(sTitle("Posisi video"), lpTop(12))
+        c.addView(pillGrid(listOf("Rata kiri", "Tengah", "Rata kanan"), align, 3) { Prefs.setInt(this, "idle_align", it); render() }, lpTop(6))
+        c.addView(sNote("Rata kiri menempelkan video di sisi kiri: pada 'Sesuai video' bagian kosong hitam ada di kanan, pada 'Crop' sisi kiri video yang dipertahankan."), lpTop(6))
+
+        val bp = Prefs.int(this, "idle_bright", 25)
+        c.addView(sTitle("Kecerahan saat video diputar"), lpTop(12))
+        c.addView(pillGrid(IdleLogic.BRIGHT_PCT.map { "$it%" }, IdleLogic.BRIGHT_PCT.indexOf(bp), 4) { Prefs.setInt(this, "idle_bright", IdleLogic.BRIGHT_PCT[it]); render() }, lpTop(6))
+
+        c.addView(switchRow("Suara video", "Video diputar dengan suara. Suara game bisa ikut mengecil selagi video berjalan", "idle_sound", true) { render() })
+        if (Prefs.bool(this, "idle_sound", true)) {
+            val vp = Prefs.int(this, "idle_vol", 75)
+            c.addView(sTitle("Volume video"), lpTop(6))
+            c.addView(pillGrid(IdleLogic.VOL_PCT.map { "$it%" }, IdleLogic.VOL_PCT.indexOf(vp), 4) { Prefs.setInt(this, "idle_vol", IdleLogic.VOL_PCT[it]); render() }, lpTop(6))
+        }
+        return c
+    }
+
+    private fun videoInfoRow(): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        val uriS = Prefs.str(this, "idle_video")
+        val name = Prefs.str(this, "idle_video_name")
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val thumb = ImageView(this)
+        thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+        thumb.background = rbox(0x22FFFFFF, dpf(8))
+        row.addView(thumb, LinearLayout.LayoutParams(dp(96), dp(54)).apply { rightMargin = dp(10) })
+        val t = LinearLayout(this)
+        t.orientation = LinearLayout.VERTICAL
+        val title = tv(if (uriS.isEmpty()) "Belum ada video" else name.ifEmpty { "Video pilihan" }, 12f, Pal.TEXT, true)
+        title.maxLines = 2
+        val meta = sNote(if (uriS.isEmpty()) "Pilih satu video (hanya satu, tidak lebih)." else "Memuat info video...")
+        t.addView(title)
+        t.addView(meta, lpTop(2))
+        row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(row)
+        val btns = LinearLayout(this)
+        btns.addView(btn(if (uriS.isEmpty()) "Pilih video" else "Ganti video", true, Ic.FILM) { pickVideo() }, lpW(3))
+        if (uriS.isNotEmpty()) {
+            btns.addView(btn("Coba sekarang", false, Ic.PLAY) { previewIdle() }, lpW(3))
+            btns.addView(btn("Hapus", false, Ic.TRASH) { clearVideo() }, lpW(3))
+        }
+        box.addView(btns, lpTop(8))
+        if (uriS.isNotEmpty()) loadVideoMeta(uriS, thumb, meta)
+        return box
+    }
+
+    private fun applyVideoMeta(thumb: ImageView, meta: TextView) {
+        meta.text = vidMeta?.let { VideoPick.summary(it.first, it.second, it.third) } ?: "Info video tidak terbaca (tetap bisa dicoba)"
+        vidThumb?.let { thumb.setImageBitmap(it) }
+    }
+
+    private fun loadVideoMeta(uriS: String, thumb: ImageView, meta: TextView) {
+        if (vidMetaFor == uriS) { applyVideoMeta(thumb, meta); return }
+        Thread {
+            var dur = 0L; var w = 0; var h = 0
+            var bmp: android.graphics.Bitmap? = null
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                r.setDataSource(this, Uri.parse(uriS))
+                dur = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val x = w; w = h; h = x }
+                val f = r.getFrameAtTime(Math.min(1_000_000L, dur * 500L), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                if (f != null) bmp = android.graphics.Bitmap.createScaledBitmap(f, 192, 108, true)
+            } catch (_: Throwable) {
+            } finally { try { r.release() } catch (_: Throwable) {} }
+            val okMeta = w > 0
+            runOnUiThread {
+                vidMetaFor = uriS
+                vidMeta = if (okMeta) Triple(dur, w, h) else null
+                vidThumb = bmp
+                if (!isFinishing && tab == 4) render()
+            }
+        }.start()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickVideo() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "video/*"
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        try { startActivityForResult(i, REQ_VIDEO) } catch (_: Throwable) { Toast.makeText(this, "Tidak ada pemilih file", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun clearVideo() {
+        val old = Prefs.str(this, "idle_video")
+        if (old.isNotEmpty()) try { contentResolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Throwable) {}
+        Prefs.setStr(this, "idle_video", ""); Prefs.setStr(this, "idle_video_name", "")
+        vidMetaFor = ""; vidMeta = null; vidThumb = null
+        render()
+    }
+
+    // ───────── cadangan pengaturan ─────────
+    private fun backupCard(): View {
+        val c = card(14)
+        c.addView(sectionTitle("Cadangkan pengaturan"))
+        c.addView(sNote("Simpan semua pengaturan aplikasi ke satu berkas, lalu pulihkan kapan saja, misalnya setelah pasang ulang atau di HP baru. " +
+            "File/folder pilihan (musik, video redup, folder rekaman, foto hero) perlu dipilih ulang, dan setelan sistem bawaan HP tidak ikut dicadangkan."), lpTop(2))
+        val row = LinearLayout(this)
+        row.addView(btn("Cadangkan", true, Ic.DOC) { startBackup() }, lpW(3))
+        row.addView(btn("Pulihkan", false, Ic.REFRESH) { startRestore() }, lpW(3))
+        c.addView(row, lpTop(10))
+        return c
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startBackup() {
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "application/json"
+        i.putExtra(Intent.EXTRA_TITLE, "GameSpace-pengaturan-$stamp.json")
+        try { startActivityForResult(i, REQ_BACKUP) } catch (_: Throwable) { Toast.makeText(this, "Tidak ada pemilih file", Toast.LENGTH_SHORT).show() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startRestore() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+        try { startActivityForResult(i, REQ_RESTORE) } catch (_: Throwable) { Toast.makeText(this, "Tidak ada pemilih file", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun doBackup(uri: Uri) {
+        Thread {
+            val msg = try {
+                val json = PrefsBackup.encode(Prefs.allEntries(this), appVersion())
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException("tidak bisa menulis")
+                "Pengaturan dicadangkan"
+            } catch (t: Throwable) { "Gagal mencadangkan: " + t.javaClass.simpleName }
+            runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
+    private fun doRestore(uri: Uri) {
+        Thread {
+            val msg = try {
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                if (bytes.size > 2_000_000) "Berkas terlalu besar untuk cadangan Game Space"
+                else {
+                    val map = PrefsBackup.decode(String(bytes, Charsets.UTF_8))
+                    if (map == null) "Bukan berkas cadangan Game Space"
+                    else {
+                        val n = Prefs.applyEntries(this, map)
+                        runOnUiThread { selected.clear(); selected.addAll(Prefs.games(this)); render() }
+                        "Dipulihkan: $n pengaturan. Mulai ulang layanan (Mulai) agar semuanya berlaku"
+                    }
+                }
+            } catch (t: Throwable) { "Gagal memulihkan: " + t.javaClass.simpleName }
+            runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
+    // ───────── dukungan Android ─────────
+    private fun supportCard(): View {
+        val c = card(14)
+        c.addView(sectionTitle("Dukungan Android"))
+        c.addView(sNote("Game Space dirancang untuk Android 8.0 (API 26) sampai Android 16. Berikut versi minimum tiap fitur. Ini rancangan dan belum diuji di semua versi."), lpTop(2))
+        val rows = listOf(
+            Pair("Panel, knob, HUD, redup otomatis", "Android 8.0+. Butuh izin 'Tampil di atas aplikasi lain'."),
+            Pair("Mode performa, batas FPS, dex2oat, batasi app latar", "Android 8.0+. Butuh Shizuku aktif."),
+            Pair("Tap Otomatis dan Combo", "Android 8.0+. Butuh Shizuku aktif."),
+            Pair("Intro dan layar redup video", "Android 8.0+. Video H.264/AAC paling aman; format lain tergantung HP."),
+            Pair("Perekam layar", "Android 8.0+. Suara internal Android 10+. Android 14+: izin langsung 'seluruh layar'. Simpan ke Movies/GameSpace di Android 10+ (Android 8-9: folder aplikasi)."),
+            Pair("Tile Pengaturan Cepat 'Rekam Layar'", "Android 8.0+ (teks keterangan tile Android 10+)."),
+            Pair("Statistik waktu bermain", "Android 8.0+. Butuh izin 'Akses penggunaan'."),
+            Pair("Cadangkan pengaturan", "Android 8.0+."),
+            Pair("Pembaruan di dalam aplikasi", "Android 8.0+. Butuh izin 'Pasang aplikasi tidak dikenal'."))
+        for ((f, v) in rows) {
+            c.addView(tv(f, 11.5f, Pal.TEXT, true), lpTop(8))
+            c.addView(sNote(v), lpTop(1))
+        }
+        return c
+    }
+
     private fun restoreNow() {
         Thread {
             GameActions(this).restoreAll(null)
@@ -1803,6 +2164,13 @@ class MainActivity : Activity() {
     }
 
     private fun changelog(): String =
+        "v2.0\n" +
+        " • Intro saat membuka aplikasi: video animasi Game Space, di-crop memenuhi layar, ketuk untuk melewati. Bisa dimatikan atau dibisukan di Info\n" +
+        " • Redup otomatis kini punya 2 mode: Biasa (seperti sebelumnya) dan Video + FPS 60. Saat idle layar redup, FPS turun ke 60, dan satu video pilihan Anda (dibaca dari file) diputar berulang dengan suara. Keterangan di bagian bawah: geser ke atas untuk membuka atau melanjutkan game\n" +
+        " • Video redup bisa Crop (isi layar, tidak melar) atau Sesuai video (bisa ada bagian kosong hitam, ada keterangannya), posisi rata kiri / tengah / rata kanan, kecerahan dan volume bisa diatur, ada tombol Coba sekarang. Bila video belum dipilih atau gagal dimuat, otomatis memakai mode Biasa\n" +
+        " • Tombol 'Redup Sekarang' di panel Space (tab Alat) untuk langsung masuk layar redup tanpa menunggu\n" +
+        " • Cadangkan dan pulihkan pengaturan aplikasi ke satu berkas\n" +
+        " • Keterangan dukungan Android untuk tiap fitur di Info\n\n" +
         "v1.9.2\n" +
         " • Perbaikan perekam layar: rekaman tidak lagi menunggu audio tanpa batas sebelum mulai (bila audio belum siap dalam 1,5 detik, video direkam dulu tanpa suara), sehingga tidak ada lagi bagian awal yang hilang atau rekaman yang terpotong\n" +
         " • Membuka jendela izin rekam saat sedang merekam tidak lagi menghentikan rekaman\n" +

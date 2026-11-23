@@ -141,6 +141,13 @@ class GameActions(private val ctx: Context) {
         return saved
     }
 
+    /** Redupkan ke tingkat tertentu (nilai sistem 1..255), dipakai layar redup video. Mengembalikan [mode, level] lama. */
+    fun dimTo(level: Int): IntArray {
+        val saved = intArrayOf(getSys("screen_brightness_mode", 1), getSys("screen_brightness", 128))
+        putSys("screen_brightness_mode", 0); putSys("screen_brightness", level.coerceIn(1, 255))
+        return saved
+    }
+
     fun undim(saved: IntArray) {
         putSys("screen_brightness", saved[1]); putSys("screen_brightness_mode", saved[0])
     }

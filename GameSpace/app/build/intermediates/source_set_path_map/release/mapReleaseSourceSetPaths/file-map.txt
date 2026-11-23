@@ -1,0 +1,7 @@
+com.alya.gamespace.app-pngs-0 C:\appkhim\GameSpace-source\GameSpace\app\build\generated\res\pngs\release
+com.alya.gamespace.app-resValues-1 C:\appkhim\GameSpace-source\GameSpace\app\build\generated\res\resValues\release
+com.alya.gamespace.app-packageReleaseResources-2 C:\appkhim\GameSpace-source\GameSpace\app\build\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.alya.gamespace.app-packageReleaseResources-3 C:\appkhim\GameSpace-source\GameSpace\app\build\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.alya.gamespace.app-release-4 C:\appkhim\GameSpace-source\GameSpace\app\build\intermediates\merged_res\release\mergeReleaseResources
+com.alya.gamespace.app-main-5 C:\appkhim\GameSpace-source\GameSpace\app\src\main\res
+com.alya.gamespace.app-release-6 C:\appkhim\GameSpace-source\GameSpace\app\src\release\res

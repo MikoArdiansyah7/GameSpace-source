@@ -271,9 +271,10 @@ class PanelUi(private val ctx: Context, private val cb: PanelCallbacks, val widt
             Triple("dnd", Ic.BELL_OFF, "Jgn Ganggu"), Triple("bright", Ic.SUN, "Kunci Cerah"),
             Triple("rot", Ic.LOCK, "Kunci Rotasi"), Triple("guard", Ic.SHIELD, "Abaikan Sentuh"),
             Triple("anim", Ic.FILM, "Animasi Off"), Triple("adaptive", Ic.BATTERY, "Adaptive Off"),
-            Triple("limit", Ic.BLOCK, "App Latar"), Triple("touch", Ic.POINTER, "Respon Sentuh")
+            Triple("limit", Ic.BLOCK, "App Latar"), Triple("touch", Ic.POINTER, "Respon Sentuh"),
+            Triple("idlenow", Ic.CLOCK, "Redup Sekarang")
         )
-        val actionIds = setOf("shot", "boost", "clean")
+        val actionIds = setOf("shot", "boost", "clean", "idlenow")
         var row: LinearLayout? = null
         for (i in defs.indices) {
             if (i % 4 == 0) { row = LinearLayout(ctx); col.addView(row, lpTop(if (i == 0) 0 else 6)) }

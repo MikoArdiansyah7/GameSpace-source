@@ -1,0 +1,10 @@
+com.alya.gamespace:raw/intro = 0x7f040000
+com.alya.gamespace:mipmap/ic_launcher = 0x7f030000
+com.alya.gamespace:drawable/art_hero = 0x7f020001
+com.alya.gamespace:style/AppTheme = 0x7f060000
+com.alya.gamespace:drawable/art_bg = 0x7f020000
+com.alya.gamespace:color/ic_bg = 0x7f010000
+com.alya.gamespace:drawable/ic_fg = 0x7f020003
+com.alya.gamespace:string/app_name = 0x7f050000
+com.alya.gamespace:drawable/ic_launcher_fg = 0x7f020004
+com.alya.gamespace:drawable/art_icon = 0x7f020002

@@ -98,6 +98,9 @@ class AlyaAiService : Service(), PanelCallbacks {
     private var thermalLimited = false
     private var idle = false
     private var dimSaved: IntArray? = null
+    @Volatile private var idleLayer: VideoLayer? = null
+    private var idleLayerLp: WindowManager.LayoutParams? = null
+    private var idleVideoFailed = false
     private var lastCap = -1
     private var govCount = 0
     private var notifExtra = ""
@@ -370,6 +373,64 @@ class AlyaAiService : Service(), PanelCallbacks {
         if (why != "dihentikan") toast("Tap Otomatis berhenti: " + why)
     }
 
+    // ───────── layar redup (idle) + video ─────────
+    private fun idleVideoUri(): android.net.Uri? { val s = Prefs.str(this, "idle_video"); return if (s.isEmpty()) null else try { android.net.Uri.parse(s) } catch (_: Throwable) { null } }
+
+    /** Mode video dipakai hanya bila dipilih, ada videonya, belum gagal dimuat, dan izin overlay ada. Selain itu: mode biasa. */
+    private fun wantsIdleVideo(): Boolean =
+        IdleLogic.effectiveMode(Prefs.int(this, "idle_mode", IdleLogic.MODE_PLAIN), idleVideoUri() != null, idleVideoFailed) == IdleLogic.MODE_VIDEO &&
+            android.provider.Settings.canDrawOverlays(this)
+
+    /** Masuk layar redup: kecerahan turun dan FPS 60 (lewat [idle]); mode video menambah video. Dipanggil di thread bgH. */
+    private fun enterIdle(announceIt: Boolean) {
+        if (idle) return
+        idle = true
+        val video = wantsIdleVideo()
+        dimSaved = if (video) actions.dimTo(IdleLogic.brightnessLevel(Prefs.int(this, "idle_bright", 25))) else actions.dim()
+        if (video) mainH.post { showIdleVideo() }
+        else if (announceIt) announce("Tidak ada sentuhan " + Prefs.int(this, "idle_min", 4) + " menit: layar diredupkan, FPS " + effCap(), 0, Ic.CLOCK)
+        applyCapIfChanged()
+    }
+
+    /** Tombol 'Redup Sekarang' di panel: langsung masuk layar redup tanpa menunggu. */
+    private fun forceIdle() {
+        if (game == null) { mainH.post { toast("Redup Sekarang hanya berlaku di dalam game") }; return }
+        if (idle) return
+        enterIdle(false)
+        if (!wantsIdleVideo()) announce("Layar diredupkan, FPS " + effCap() + ". Sentuh layar untuk kembali", 0, Ic.CLOCK)
+    }
+
+    private fun showIdleVideo() {
+        if (idleLayer != null || !idle) return
+        val u = idleVideoUri() ?: return
+        val v = VideoLayer(this)
+        v.applyIdleSettings(this, u)
+        v.onSwipeUp = { bgH.post { wake() } }
+        v.onFail = { why ->
+            idleVideoFailed = true
+            hideIdleVideo(false)
+            announce("Video redup tidak bisa dimuat ($why): memakai redup biasa", 1, Ic.CLOCK)
+        }
+        val lp = baseLp(-1, -1, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+        try { wm.addView(v, lp); idleLayer = v; idleLayerLp = lp }
+        catch (t: Throwable) { idleVideoFailed = true; ActionLog.add("Layar redup video gagal: " + t.javaClass.simpleName) }
+    }
+
+    private fun hideIdleVideo(animated: Boolean) {
+        val v = idleLayer ?: return
+        idleLayer = null; idleLayerLp = null
+        val kill = { try { wm.removeView(v) } catch (_: Throwable) {}; v.release() }
+        if (animated && v.isAttachedToWindow) v.dismissUp { kill() } else kill()
+    }
+
+    /** Jeda video saat layar mati (hemat baterai, tanpa suara), lanjut saat layar menyala. */
+    private fun syncIdleVideo() {
+        val l = idleLayer ?: return
+        val on = screenOn()
+        mainH.post { l.setActive(on) }
+    }
+
     /** Pengingat istirahat: tiap kelipatan waktu main nonstop (diatur di Info), tampil sebagai banner di atas game. */
     private fun checkBreak() {
         val min = Prefs.int(this, "brk_min", 0)
@@ -396,6 +457,7 @@ class AlyaAiService : Service(), PanelCallbacks {
                 mainH.post { onSnap(s) }
             }
             checkBreak()
+            syncIdleVideo()
             counter++
             bgH.postDelayed(this, 1000)
         }
@@ -457,11 +519,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         // 2) Idle: tanpa sentuhan 3-5 menit -> layar redup + FPS 60
         if (Prefs.bool(this, "auto_dim", true) && watcherSeen && !idle) {
             val limit = Prefs.int(this, "idle_min", 4) * 60_000L
-            if (System.currentTimeMillis() - lastTouch > limit) {
-                idle = true
-                dimSaved = actions.dim()
-                announce("Tidak ada sentuhan " + Prefs.int(this, "idle_min", 4) + " menit: layar diredupkan, FPS " + effCap(), 0, Ic.CLOCK)
-            }
+            if (System.currentTimeMillis() - lastTouch > limit) enterIdle(true)
         }
         // deteksi API grafis untuk label HUD PC: sering sampai ketemu, lalu tiap ~60 dtk
         if (pcHud != null && pcHud?.show?.get(0) == true) {
@@ -479,6 +537,7 @@ class AlyaAiService : Service(), PanelCallbacks {
     private fun wake() {
         if (!idle) return
         idle = false
+        mainH.post { hideIdleVideo(true) }
         dimSaved?.let { actions.undim(it) }
         dimSaved = null
         applyCapIfChanged()
@@ -486,6 +545,7 @@ class AlyaAiService : Service(), PanelCallbacks {
     }
 
     private fun ownTouch() {
+        if (idleLayer != null) return   // layar redup video: hanya geser ke atas yang membuka
         lastTouch = System.currentTimeMillis()
         if (idle) bgH.post { wake() }
     }
@@ -558,6 +618,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         playBase = PlayLogic.resume(playBase, if (lastLeaveAt > 0L) sessStart - lastLeaveAt else Long.MAX_VALUE)
         if (playBase == 0L) breakShown = 0
         sessMaxTemp = 0f; sessFpsSum = 0.0; sessFpsN = 0
+        hideIdleVideo(false); idleVideoFailed = false
         thermalLimited = false; idle = false; dimSaved = null; lastCap = -1; govCount = 0; notifExtra = ""
         lastTouch = System.currentTimeMillis(); watcherSeen = false
         showKnob(); restyleAll(); updateNotif()
@@ -601,6 +662,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         val wasIdle = idle
         val saved = dimSaved
         idle = false; dimSaved = null; thermalLimited = false; lastCap = -1
+        hideIdleVideo(false)
         if (!Prefs.bool(this, "always", false) && !recRgbOn()) hideKnob()
         panel?.sync(); updateNotif()
         bgH.post {
@@ -1279,6 +1341,7 @@ class AlyaAiService : Service(), PanelCallbacks {
             "clean" -> bgH.post { val mb = actions.cleanCache(); if (mb >= 0) actions.toast("Cache dibersihkan ± $mb MB") }
             "cedit" -> startEdit()
             "atrun" -> { if (st["atap"] != true) toast("Nyalakan Tap Otomatis dulu") else { closePanel(); mainH.postDelayed({ atToggleRun() }, 300) } }
+            "idlenow" -> { closePanel(); mainH.postDelayed({ bgH.post { forceIdle() } }, 350) }
             "pcreset" -> { Prefs.setInt(this, "pc_x", -1); Prefs.setInt(this, "pc_y", -1); layoutPcHud() }
             "hudreset" -> {
                 knobX = dp(110); knobY = dp(6)
@@ -1321,7 +1384,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         NetWatch.stop()
         if (game != null) finishSession(false)
         bgH.removeCallbacksAndMessages(null)
-        closePanel(false); hideHud(); hidePcHud(); hideKnob(); hideWatcher(); hideCombo(); hideAutoTap(); setGuard(false); hideBanner(); hideConsent()
+        closePanel(false); hideHud(); hidePcHud(); hideKnob(); hideWatcher(); hideCombo(); hideAutoTap(); hideIdleVideo(false); setGuard(false); hideBanner(); hideConsent()
         editor?.close(); editor = null
         st["cross"] = false; applyCross()
         val g = game

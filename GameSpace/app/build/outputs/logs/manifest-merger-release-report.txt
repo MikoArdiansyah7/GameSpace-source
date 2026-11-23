@@ -1,0 +1,243 @@
+-- Merging decision tree log ---
+manifest
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:2:1-96:12
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:2:1-96:12
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:2:1-96:12
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:2:1-96:12
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:2:1-16:12
+MERGED from [dev.rikka.shizuku:api:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\f8b9fdc915f56a49b05867819e83547e\transformed\api-13.1.5\AndroidManifest.xml:2:1-7:12
+MERGED from [dev.rikka.shizuku:shared:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\225c8df61dfd3ce844a3e323fad6f123\transformed\shared-13.1.5\AndroidManifest.xml:2:1-7:12
+MERGED from [dev.rikka.shizuku:aidl:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\ba07bafab2573602467f7d899ee6bc61\transformed\aidl-13.1.5\AndroidManifest.xml:2:1-7:12
+	package
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+	android:versionName
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+	android:versionCode
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:2:11-69
+uses-permission#android.permission.SYSTEM_ALERT_WINDOW
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:4:5-78
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:4:22-75
+uses-permission#android.permission.FOREGROUND_SERVICE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:5:5-77
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:5:22-74
+uses-permission#android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:6:5-89
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:6:22-86
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:7:5-77
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:7:22-74
+uses-permission#android.permission.PACKAGE_USAGE_STATS
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:8:5-78
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:8:22-75
+uses-permission#android.permission.KILL_BACKGROUND_PROCESSES
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:9:5-84
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:9:22-81
+uses-permission#android.permission.WRITE_SETTINGS
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:10:5-73
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:10:22-70
+uses-permission#android.permission.ACCESS_NOTIFICATION_POLICY
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:11:5-85
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:11:22-82
+uses-permission#android.permission.VIBRATE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:12:5-66
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:12:22-63
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:13:5-71
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:13:22-68
+uses-permission#android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:14:5-94
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:14:22-91
+uses-permission#android.permission.FOREGROUND_SERVICE_MICROPHONE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:15:5-88
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:15:22-85
+uses-permission#android.permission.REQUEST_INSTALL_PACKAGES
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:16:5-83
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:16:22-80
+uses-permission#android.permission.RECEIVE_BOOT_COMPLETED
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:17:5-81
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:17:22-78
+uses-permission#android.permission.INTERNET
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:18:5-67
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:18:22-64
+uses-permission#android.permission.ACCESS_NETWORK_STATE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:19:5-79
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:19:22-76
+uses-permission#moe.shizuku.manager.permission.API_V23
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:20:5-78
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:8:5-78
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:8:5-78
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:20:22-75
+queries
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:22:5-28:15
+intent#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:23:9-26:18
+action#android.intent.action.MAIN
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:24:13-65
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:24:21-62
+category#android.intent.category.LAUNCHER
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:25:13-73
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:25:23-70
+package#moe.shizuku.privileged.api
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:27:9-62
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:27:18-59
+application
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:30:5-95:19
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:30:5-95:19
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:10:5-14:19
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:10:5-14:19
+	android:extractNativeLibs
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+	android:label
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:34:9-41
+	tools:ignore
+		ADDED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:10:18-69
+	android:icon
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:33:9-43
+	android:allowBackup
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:32:9-35
+	android:theme
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:35:9-40
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:31:9-28
+activity#com.alya.gamespace.MainActivity
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:37:9-46:20
+	android:screenOrientation
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:40:13-56
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:39:13-36
+	android:configChanges
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:41:13-74
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:38:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:42:13-45:29
+service#com.alya.gamespace.AlyaAiService
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:48:9-56:19
+	android:label
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:50:13-44
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:51:13-37
+	android:foregroundServiceType
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:52:13-55
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:49:13-42
+property#android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:53:13-55:101
+	android:value
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:55:17-98
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:54:17-76
+service#com.alya.gamespace.RecorderService
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:58:9-61:74
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:60:13-37
+	android:foregroundServiceType
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:61:13-71
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:59:13-44
+activity#com.alya.gamespace.ProjectionActivity
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:63:9-68:75
+	android:excludeFromRecents
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:66:13-46
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:65:13-37
+	android:theme
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:68:13-72
+	android:taskAffinity
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:67:13-36
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:64:13-47
+service#com.alya.gamespace.RecTileService
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:70:9-79:19
+	android:label
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:72:13-40
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:74:13-36
+	android:permission
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:75:13-77
+	android:icon
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:73:13-43
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:71:13-43
+intent-filter#action:name:android.service.quicksettings.action.QS_TILE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:76:13-78:29
+action#android.service.quicksettings.action.QS_TILE
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:77:17-87
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:77:25-84
+receiver#com.alya.gamespace.InstallReceiver
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:81:9-78
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:81:51-75
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:81:19-50
+receiver#com.alya.gamespace.BootReceiver
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:82:9-86:20
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:82:48-71
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:82:19-47
+intent-filter#action:name:android.intent.action.BOOT_COMPLETED
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:83:13-85:29
+action#android.intent.action.BOOT_COMPLETED
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:84:17-79
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:84:25-76
+provider#rikka.shizuku.ShizukuProvider
+ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:88:9-94:82
+	android:enabled
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:91:13-35
+	android:authorities
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:90:13-61
+	android:multiprocess
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:93:13-41
+	android:exported
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:92:13-36
+	android:permission
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:94:13-79
+	android:name
+		ADDED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml:89:13-57
+uses-sdk
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:6:5-44
+MERGED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:6:5-44
+MERGED from [dev.rikka.shizuku:api:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\f8b9fdc915f56a49b05867819e83547e\transformed\api-13.1.5\AndroidManifest.xml:5:5-44
+MERGED from [dev.rikka.shizuku:api:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\f8b9fdc915f56a49b05867819e83547e\transformed\api-13.1.5\AndroidManifest.xml:5:5-44
+MERGED from [dev.rikka.shizuku:shared:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\225c8df61dfd3ce844a3e323fad6f123\transformed\shared-13.1.5\AndroidManifest.xml:5:5-44
+MERGED from [dev.rikka.shizuku:shared:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\225c8df61dfd3ce844a3e323fad6f123\transformed\shared-13.1.5\AndroidManifest.xml:5:5-44
+MERGED from [dev.rikka.shizuku:aidl:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\ba07bafab2573602467f7d899ee6bc61\transformed\aidl-13.1.5\AndroidManifest.xml:5:5-44
+MERGED from [dev.rikka.shizuku:aidl:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\ba07bafab2573602467f7d899ee6bc61\transformed\aidl-13.1.5\AndroidManifest.xml:5:5-44
+	android:targetSdkVersion
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from C:\appkhim\GameSpace-source\GameSpace\app\src\main\AndroidManifest.xml
+meta-data#moe.shizuku.client.V3_SUPPORT
+ADDED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:11:9-13:36
+	android:value
+		ADDED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:13:13-33
+	android:name
+		ADDED from [dev.rikka.shizuku:provider:13.1.5] C:\Users\E15\.gradle\caches\8.11.1\transforms\5ea6c5933b9e7d690c8b4e4355e079b7\transformed\provider-13.1.5\AndroidManifest.xml:12:13-57

@@ -1,0 +1,30 @@
+[
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\mipmap-anydpi_ic_launcher.xml.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\mipmap-anydpi\\ic_launcher.xml"
+    },
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\drawable-nodpi_art_hero.jpg.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\drawable-nodpi\\art_hero.jpg"
+    },
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\drawable-nodpi_art_icon.png.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\drawable-nodpi\\art_icon.png"
+    },
+    {
+        "merged": "com.alya.gamespace.app-debug-4:/raw_intro.mp4.flat",
+        "source": "com.alya.gamespace.app-main-6:/raw/intro.mp4"
+    },
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\drawable_ic_fg.xml.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\drawable\\ic_fg.xml"
+    },
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\drawable-nodpi_ic_launcher_fg.png.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\drawable-nodpi\\ic_launcher_fg.png"
+    },
+    {
+        "merged": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-debug-4:\\drawable-nodpi_art_bg.jpg.flat",
+        "source": "C:\\Users\\E15\\.gradle\\daemon\\8.11.1\\com.alya.gamespace.app-main-6:\\drawable-nodpi\\art_bg.jpg"
+    }
+]

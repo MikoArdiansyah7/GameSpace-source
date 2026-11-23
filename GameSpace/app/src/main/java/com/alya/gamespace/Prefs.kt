@@ -15,4 +15,33 @@ object Prefs {
     fun str(c: Context, k: String, d: String = ""): String = p(c).getString(k, d) ?: d
     fun setStr(c: Context, k: String, v: String) = p(c).edit().putString(k, v).apply()
     fun autoMode(c: Context) = int(c, "auto", 2)
+
+    /** Semua entri (untuk cadangan pengaturan). */
+    fun allEntries(c: Context): Map<String, Any?> = p(c).all
+
+    private fun sameKind(a: Any, b: Any): Boolean =
+        (a is Set<*> && b is Set<*>) || (a !is Set<*> && b !is Set<*> && a.javaClass == b.javaClass)
+
+    /** Pulihkan entri dari cadangan. Kunci yang sudah ada dengan tipe berbeda dilewati (mencegah crash saat dibaca). Mengembalikan jumlah yang diterapkan. */
+    fun applyEntries(c: Context, m: Map<String, Any>): Int {
+        val cur = p(c).all
+        val e = p(c).edit()
+        var n = 0
+        for ((k, v) in m) {
+            val old = cur[k]
+            if (old != null && !sameKind(old, v)) continue
+            when (v) {
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Float -> e.putFloat(k, v)
+                is String -> e.putString(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+                else -> continue
+            }
+            n++
+        }
+        e.apply()
+        return n
+    }
 }
