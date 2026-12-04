@@ -98,6 +98,7 @@ class AlyaAiService : Service(), PanelCallbacks {
     private var thermalLimited = false
     private var idle = false
     private var dimSaved: IntArray? = null
+    private var sessPkg = ""
     @Volatile private var idleLayer: VideoLayer? = null
     private var idleLayerLp: WindowManager.LayoutParams? = null
     private var idleVideoFailed = false
@@ -244,7 +245,9 @@ class AlyaAiService : Service(), PanelCallbacks {
         val avg = if (sessFpsN > 0) (sessFpsSum / sessFpsN).toFloat() else 0f
         val now = batteryPct().let { if (it >= 0) it else sessBatNow }
         val label = gameLabel.replace('|', '/')
-        Prefs.setStr(this, "last_session", label + "|" + System.currentTimeMillis() + "|" + dur + "|" + avg + "|" + sessMaxTemp + "|" + sessBat0 + "|" + now)
+        val rec = label + "|" + System.currentTimeMillis() + "|" + dur + "|" + avg + "|" + sessMaxTemp + "|" + sessBat0 + "|" + now
+        Prefs.setStr(this, "last_session", rec)
+        if (sessPkg.isNotEmpty()) Prefs.setStr(this, "ls_" + sessPkg, rec)
         if (show) announce(label + ": " + Logic.sessionText(dur, avg, sessMaxTemp, sessBat0, now), 0, Ic.FLAG)
     }
 
@@ -612,6 +615,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         inGame = true
         gameLabel = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { pkg }
         curMode = modeFor(pkg); Skin.mode = curMode
+        sessPkg = pkg
         val prevStart = sessStart
         sessStart = System.currentTimeMillis(); sessBat0 = batteryPct(); sessBatNow = sessBat0
         if (prevStart != 0L) { playBase += sessStart - prevStart; lastLeaveAt = sessStart }   // pindah langsung antar game tetap satu rentang main

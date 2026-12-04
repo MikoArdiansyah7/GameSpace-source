@@ -24,4 +24,16 @@ object PlayStats {
         }
         return out
     }
+
+    /** Waktu terakhir tiap game dipakai (ms), dalam 30 hari terakhir. Kosong bila izin belum ada. Panggil dari thread latar. */
+    fun lastUsed(ctx: Context, games: Set<String>): Map<String, Long> {
+        if (!Perm.usage(ctx)) return emptyMap()
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+        val out = HashMap<String, Long>()
+        try {
+            for ((pkg, s) in usm.queryAndAggregateUsageStats(now - 30L * 86_400_000L, now)) if (pkg in games && s.lastTimeUsed > 0L) out[pkg] = s.lastTimeUsed
+        } catch (_: Throwable) {}
+        return out
+    }
 }

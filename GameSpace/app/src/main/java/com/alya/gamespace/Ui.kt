@@ -24,8 +24,10 @@ object Modes {
 /** Warna aktif mengikuti mode: Hemat hijau, Seimbang ungu, Performa biru, Turbo merah. */
 object Skin {
     @Volatile var mode = 2
-    val a: Int get() = Modes.all[mode].a
-    val b: Int get() = Modes.all[mode].b
+    /** Aksen sementara [a, b] (mis. dashboard satu game). Dipasang hanya selama halaman dibangun, lalu dilepas. */
+    @Volatile var override: IntArray? = null
+    val a: Int get() = override?.get(0) ?: Modes.all[mode].a
+    val b: Int get() = override?.get(1) ?: Modes.all[mode].b
 }
 
 object Pal {

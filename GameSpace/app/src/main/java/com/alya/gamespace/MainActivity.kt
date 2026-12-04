@@ -59,6 +59,17 @@ class MainActivity : Activity() {
     private var introLayer: VideoLayer? = null
     private var previewLayer: VideoLayer? = null
     private var pendingStartup = false
+    // dashboard game (v3.0)
+    private lateinit var backdropView: GameBackdrop
+    private var focusPkg = ""
+    private var openGame: String? = null
+    private var pendingArtPkg = ""
+    private var backdropKey = ""
+    private var hubLast: Map<String, Long> = emptyMap()
+    private var hubStatsAt = 0L
+    private var carouselX = 0
+    private val artExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val REQ_GAMEART = 405
     private var backCb: android.window.OnBackInvokedCallback? = null
     private val apps = ArrayList<AppItem>()
     private val selected = LinkedHashSet<String>()
@@ -92,6 +103,10 @@ class MainActivity : Activity() {
             i
         }
         host = FrameLayout(this)
+        host.setBackgroundColor(Pal.BG0)
+        backdropView = GameBackdrop(this)
+        host.addView(backdropView, FrameLayout.LayoutParams(-1, -1))
+        root.setBackgroundColor(Color.TRANSPARENT)
         host.addView(root, FrameLayout.LayoutParams(-1, -1))
         setContentView(host)
         try { Shizuku.addRequestPermissionResultListener(permListener) } catch (_: Throwable) {}
@@ -143,6 +158,18 @@ class MainActivity : Activity() {
             Music.userPaused = false
             if (!Music.play(this, pendingSlot)) Toast.makeText(this, "Lagu tidak bisa diputar, coba file lain", Toast.LENGTH_LONG).show()
             render()
+        } else if (req == REQ_GAMEART) {
+            val pkg = pendingArtPkg
+            if (pkg.isEmpty()) return
+            Toast.makeText(this, "Memproses foto...", Toast.LENGTH_SHORT).show()
+            Thread {
+                val ok = GameArt.importPhoto(this, pkg, uri)
+                runOnUiThread {
+                    Toast.makeText(this, if (ok) "Foto latar game disimpan" else "Foto tidak bisa dibaca", Toast.LENGTH_SHORT).show()
+                    backdropKey = ""
+                    render()
+                }
+            }.start()
         } else if (req == REQ_VIDEO) {
             if (!VideoPick.isVideoMime(contentResolver.getType(uri))) {
                 Toast.makeText(this, "File harus berupa video (hanya satu video)", Toast.LENGTH_LONG).show()
@@ -203,7 +230,7 @@ class MainActivity : Activity() {
         }, 150)
     }
 
-    private fun pageKey(): String = tab.toString() + "/" + (openRec ?: "")
+    private fun pageKey(): String = tab.toString() + "/" + (openRec ?: "") + "/" + (openGame ?: "")
 
     /** Pulihkan posisi scroll setelah halaman dibangun ulang, sebelum frame pertama digambar (tanpa kedip ke atas). */
     private fun restoreScroll(sv: ScrollView?, y: Int) {
@@ -224,7 +251,6 @@ class MainActivity : Activity() {
         val keepRail = railSv?.scrollY ?: 0
         lastPageKey = pageKey()
         root.removeAllViews()
-        root.addView(backdrop(), FrameLayout.LayoutParams(-1, -1))
         val body = LinearLayout(this)
         body.setPadding(ins[0], ins[1], ins[2], Math.max(ins[3], imeBottom))
         bodyView = body
@@ -235,6 +261,7 @@ class MainActivity : Activity() {
         root.addView(body, FrameLayout.LayoutParams(-1, -1))
         restoreScroll(contentSv, keepY)
         restoreScroll(railSv, keepRail)
+        applyBackdrop()
     }
 
     private fun backdrop(): View {
@@ -272,7 +299,7 @@ class MainActivity : Activity() {
             if (tab == i) v.background = gbox(Skin.a, Skin.b, dpf(14), GradientDrawable.Orientation.TL_BR)
             v.addView(IconView(this, items[i].first, if (tab == i) Color.WHITE else Pal.MUTED), LinearLayout.LayoutParams(dp(22), dp(22)).apply { bottomMargin = dp(2) })
             v.addView(tv(items[i].second, 9.5f, if (tab == i) Color.WHITE else Pal.MUTED, true))
-            v.setOnClickListener { tab = i; openRec = null; render() }
+            v.setOnClickListener { tab = i; openRec = null; openGame = null; updateBack(); render() }
             col.addView(v, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
         }
         sv.addView(col, FrameLayout.LayoutParams(-1, -2))
@@ -283,7 +310,7 @@ class MainActivity : Activity() {
         val sv = ScrollView(this)
         sv.isVerticalScrollBarEnabled = false
         contentSv = sv
-        val page = when (tab) { 0 -> pageHome(); 1 -> pageGames(); 2 -> pageRecord(); 3 -> pageRecords(); else -> pageInfo() }
+        val page = when (tab) { 0 -> (openGame?.let { pageGameHub(it) } ?: pageHomeNew()); 1 -> pageGames(); 2 -> pageRecord(); 3 -> pageRecords(); else -> pageInfo() }
         sv.addView(page, FrameLayout.LayoutParams(-1, -2))
         return sv
     }
@@ -309,7 +336,7 @@ class MainActivity : Activity() {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
         c.setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
-        c.background = rbox(alpha(Pal.CARD, 235), dpf(18), Pal.STROKE, 1)
+        c.background = rbox(alpha(Pal.CARD, 205), dpf(18), Pal.STROKE, 1)
         return c
     }
 
@@ -349,13 +376,13 @@ class MainActivity : Activity() {
     }
 
     // ───────── Beranda ─────────
-    private fun pageHome(): View {
+    private fun pageHome(withHero: Boolean = true): View {
         val running = AlyaAiService.running
         val wrap = LinearLayout(this)
         wrap.setPadding(dp(16), dp(14), dp(16), dp(18))
         val left = LinearLayout(this)
         left.orientation = LinearLayout.VERTICAL
-        left.addView(hero(running), LinearLayout.LayoutParams(-1, dp(182)))
+        if (withHero) left.addView(hero(running), LinearLayout.LayoutParams(-1, dp(182)))
         left.addView(sectionTitle("Izin & akses"), lpTop(14))
         left.addView(permissions(), lpTop(6))
         if (File(filesDir, "crash.txt").exists()) {
@@ -647,6 +674,7 @@ class MainActivity : Activity() {
         t.addView(dexLine(a), lpTop(4))
         row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(btn("", false, Ic.GEAR) { gameDialog(a) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
+        row.addView(btn("", false, Ic.GAMES) { openHub(a.pkg) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
         row.addView(btn("", false, Ic.ZAP) { dexConfirm(listOf(a), false) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
         row.addView(btn("Main", true, Ic.PLAY) { playGame(a.pkg) })
         c.addView(row)
@@ -780,7 +808,7 @@ class MainActivity : Activity() {
                 if (pkg == packageName || !seen.add(pkg)) continue
                 list.add(AppItem(ri.loadLabel(packageManager).toString(), pkg, ri.loadIcon(packageManager)))
             }
-            runOnUiThread { apps.clear(); apps.addAll(list); if (tab == 1) render() }
+            runOnUiThread { apps.clear(); apps.addAll(list); if (tab == 0 || tab == 1) render() }
         }.start()
     }
 
@@ -1102,8 +1130,8 @@ class MainActivity : Activity() {
     }
 
     // ───────── sesi terakhir ─────────
-    private fun lastSessionCard(): View? {
-        val p = Prefs.str(this, "last_session").split("|")
+    private fun lastSessionCard(key: String = "last_session"): View? {
+        val p = Prefs.str(this, key).split("|")
         if (p.size < 7) return null
         val dur = p[2].toIntOrNull() ?: return null
         val c = card(12)
@@ -1844,7 +1872,7 @@ class MainActivity : Activity() {
     /** Android 13+ (target 36): tombol kembali dikirim lewat OnBackInvokedCallback, jadi didaftarkan hanya selama ada lapisan video. */
     private fun updateBack() {
         if (Build.VERSION.SDK_INT < 33) return
-        val need = introLayer != null || previewLayer != null
+        val need = introLayer != null || previewLayer != null || openGame != null
         if (need && backCb == null) {
             val cb = android.window.OnBackInvokedCallback { closeTopLayer() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
@@ -1858,6 +1886,7 @@ class MainActivity : Activity() {
     private fun closeTopLayer(): Boolean {
         if (previewLayer != null) { closePreview(); return true }
         if (introLayer != null) { endIntro(); return true }
+        if (openGame != null) { openGame = null; updateBack(); render(); return true }
         return false
     }
 
@@ -2147,12 +2176,385 @@ class MainActivity : Activity() {
             Pair("Perekam layar", "Android 8.0+. Suara internal Android 10+. Android 14+: izin langsung 'seluruh layar'. Simpan ke Movies/GameSpace di Android 10+ (Android 8-9: folder aplikasi)."),
             Pair("Tile Pengaturan Cepat 'Rekam Layar'", "Android 8.0+ (teks keterangan tile Android 10+)."),
             Pair("Statistik waktu bermain", "Android 8.0+. Butuh izin 'Akses penggunaan'."),
+            Pair("Dashboard game dan foto latar", "Android 8.0+. Foto dipilih lewat pemilih foto sistem lalu disimpan di dalam aplikasi."),
             Pair("Cadangkan pengaturan", "Android 8.0+."),
             Pair("Pembaruan di dalam aplikasi", "Android 8.0+. Butuh izin 'Pasang aplikasi tidak dikenal'."))
         for ((f, v) in rows) {
             c.addView(tv(f, 11.5f, Pal.TEXT, true), lpTop(8))
             c.addView(sNote(v), lpTop(1))
         }
+        return c
+    }
+
+    // ───────── dashboard game (v3.0) ─────────
+    private inline fun <T> withAccent(acc: IntArray, block: () -> T): T {
+        Skin.override = acc
+        try { return block() } finally { Skin.override = null }
+    }
+
+    private fun hubGames(): List<AppItem> = apps.filter { it.pkg in selected }
+
+    private fun weekMsOf(pkg: String): Long { var t = 0L; statsCache?.let { for (d in it) t += d.perPkg[pkg] ?: 0L }; return t }
+    private fun todayMsOf(pkg: String): Long = statsCache?.lastOrNull()?.perPkg?.get(pkg) ?: 0L
+
+    private fun hubOrder(): List<String> {
+        val games = hubGames()
+        val labels = games.associate { it.pkg to it.label }
+        val week = HashMap<String, Long>()
+        for (g in games) week[g.pkg] = weekMsOf(g.pkg)
+        return HubLogic.order(games.map { it.pkg }, { labels[it] ?: it }, hubLast, week)
+    }
+
+    private fun ensureHubFocus(order: List<String>) {
+        if (focusPkg.isNotEmpty() && focusPkg in order) return
+        focusPkg = HubLogic.pickFocus(order, Prefs.str(this, "focus_game"))
+    }
+
+    /** Waktu main dan terakhir dimainkan dimuat di latar (paling sering sekali per 30 detik), lalu halaman digambar ulang. */
+    private fun ensureHubData() {
+        val now = System.currentTimeMillis()
+        if (now - hubStatsAt < 30_000L) return
+        hubStatsAt = now
+        if (!Perm.usage(this) || selected.isEmpty()) return
+        val games = HashSet<String>(selected)
+        Thread {
+            val days = PlayStats.week(this, games)
+            val last = PlayStats.lastUsed(this, games)
+            runOnUiThread {
+                if (days != null) { statsCache = days; statsAt = System.currentTimeMillis() }
+                hubLast = last
+                if (!isFinishing && tab == 0) render()
+            }
+        }.start()
+    }
+
+    private fun defaultBackdrop(): android.graphics.Bitmap? =
+        HeroPhoto.bgBitmap(this) ?: try { android.graphics.BitmapFactory.decodeResource(resources, R.drawable.art_bg) } catch (_: Throwable) { null }
+
+    /** Latar mengikuti game yang difokuskan (atau yang dashboard-nya dibuka); tanpa foto, dipakai latar bawaan dengan warna aksen game. */
+    private fun applyBackdrop() {
+        val pkg = openGame ?: focusPkg
+        val hasArt = pkg.isNotEmpty() && GameArt.has(this, pkg)
+        backdropView.setDim(if (openGame != null) 0.30f else if (tab == 0) 0.34f else 0.62f)
+        val f = if (hasArt) GameArt.focus(this, pkg) else floatArrayOf(0.5f, 0.5f)
+        val key = (if (hasArt) pkg + "#" + GameArt.file(this, pkg).lastModified() else "") + "|" + f[0] + "|" + f[1] + "|" + (if (pkg.isNotEmpty()) Prefs.int(this, "ga_$pkg", 0) else 0)
+        if (key == backdropKey) return
+        backdropKey = key
+        val acc = if (pkg.isNotEmpty()) GameArt.accent(this, pkg)[0] else Skin.a
+        if (!hasArt) { backdropView.setArt(defaultBackdrop(), 0.5f, 0.5f, acc); return }
+        artExec.execute {
+            val b = GameArt.load(this, pkg, 1920)
+            runOnUiThread { if (!isFinishing && key == backdropKey && b != null) backdropView.setArt(b, f[0], f[1], acc) }
+        }
+    }
+
+    private fun openHub(pkg: String) {
+        openGame = pkg; focusPkg = pkg
+        Prefs.setStr(this, "focus_game", pkg)
+        tab = 0
+        updateBack()
+        render()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickGameArt(pkg: String) {
+        pendingArtPkg = pkg
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "image/*"
+        try { startActivityForResult(i, REQ_GAMEART) } catch (_: Throwable) { Toast.makeText(this, "Tidak ada pemilih foto", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun pageHomeNew(): View {
+        val running = AlyaAiService.running
+        val order = hubOrder()
+        ensureHubFocus(order)
+        ensureHubData()
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(16), dp(14), dp(16), 0)
+        col.addView(focusHeader(running))
+        if (order.isNotEmpty()) {
+            col.addView(sectionTitle("Perpustakaan Game"), lpTop(16))
+            col.addView(carousel(order), lpTop(6))
+        }
+        col.addView(pageHome(false))
+        return col
+    }
+
+    private fun focusHeader(running: Boolean): View {
+        val app = apps.firstOrNull { it.pkg == focusPkg && it.pkg in selected }
+        val acc = if (app != null) GameArt.accent(this, app.pkg) else intArrayOf(Skin.a, Skin.b)
+        val box = LinearLayout(this)
+        box.setPadding(dp(4), dp(10), dp(4), dp(4))
+        val left = LinearLayout(this)
+        left.orientation = LinearLayout.VERTICAL
+        left.addView(tv("ALYA AI SERVICE  •  v" + appVersion(), 10f, acc[0], true))
+        val title = tv(app?.label ?: "Game Space", 30f, Color.WHITE, true)
+        title.maxLines = 2
+        title.setShadowLayer(dp(6).toFloat(), 0f, dp(2).toFloat(), 0xAA000000.toInt())
+        left.addView(title, lpTop(4))
+        val line = if (app != null) HubLogic.playLine(todayMsOf(app.pkg), weekMsOf(app.pkg)) else "Tambahkan game ke perpustakaan untuk memulai"
+        left.addView(tv(line, 11.5f, 0xDDFFFFFF.toInt()), lpTop(5))
+        if (app != null) left.addView(tv(HubLogic.agoText(System.currentTimeMillis(), hubLast[app.pkg] ?: 0L), 10.5f, 0xAAFFFFFF.toInt()), lpTop(2))
+        val btns = LinearLayout(this)
+        btns.gravity = Gravity.CENTER_VERTICAL
+        withAccent(acc) {
+            if (app != null) {
+                btns.addView(btn("MAIN", true, Ic.PLAY) { playGame(app.pkg) })
+                btns.addView(btn("Dashboard game", false, Ic.GAMES) { openHub(app.pkg) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+                btns.addView(btn("", false, Ic.IMAGE) { pickGameArt(app.pkg) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+            } else {
+                btns.addView(btn("Tambah game", true, Ic.GAMES) { tab = 1; render() })
+            }
+        }
+        left.addView(btns, lpTop(14))
+        box.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+        val right = LinearLayout(this)
+        right.orientation = LinearLayout.VERTICAL
+        right.gravity = Gravity.END
+        right.setPadding(dp(14), dp(12), dp(14), dp(12))
+        right.background = rbox(0x66000000, dpf(16), 0x33FFFFFF, 1)
+        val st = tv(if (running) "Layanan aktif" else "Layanan mati", 12f, if (running) Pal.OK else Pal.MUTED, true)
+        st.iconStart(Ic.DOT, 10, if (running) Pal.OK else Pal.MUTED, 6)
+        right.addView(st)
+        right.addView(tv(if (running) "Menunggu game dibuka" else "Mulai agar HUD, mode, dan Tap aktif", 10f, 0xBBFFFFFF.toInt()), lpTop(3))
+        right.addView(btn(if (running) "Hentikan" else "Mulai", !running, if (running) Ic.STOP else Ic.PLAY) { toggleService() }, lpTop(8))
+        box.addView(right, LinearLayout.LayoutParams(-2, -2))
+        return box
+    }
+
+    private fun carousel(order: List<String>): View {
+        val hs = android.widget.HorizontalScrollView(this)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.overScrollMode = View.OVER_SCROLL_NEVER
+        val row = LinearLayout(this)
+        row.setPadding(0, 0, dp(12), 0)
+        val byPkg = apps.associateBy { it.pkg }
+        val now = System.currentTimeMillis()
+        for (pkg in order) {
+            val a = byPkg[pkg] ?: continue
+            val v = GameCardView(this)
+            v.title = a.label
+            v.subtitle = HubLogic.agoText(now, hubLast[pkg] ?: 0L)
+            v.icon = a.icon
+            v.accent = GameArt.accent(this, pkg)[0]
+            v.focused = pkg == focusPkg
+            v.artF = GameArt.focus(this, pkg)
+            if (GameArt.has(this, pkg)) artExec.execute { val b = GameArt.load(this, pkg, 640); runOnUiThread { v.art = b; v.invalidate() } }
+            v.setOnClickListener { if (focusPkg == pkg) openHub(pkg) else { focusPkg = pkg; Prefs.setStr(this, "focus_game", pkg); render() } }
+            v.setOnLongClickListener { openHub(pkg); true }
+            row.addView(v, LinearLayout.LayoutParams(dp(196), dp(118)))
+        }
+        val plus = GameCardView(this)
+        plus.plus = true
+        plus.title = "Tambah game"
+        plus.setOnClickListener { tab = 1; openGame = null; render() }
+        row.addView(plus, LinearLayout.LayoutParams(dp(140), dp(118)))
+        hs.addView(row)
+        hs.setOnScrollChangeListener { _, x, _, _, _ -> carouselX = x }
+        val cx = carouselX
+        if (cx > 0) hs.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val o = hs.viewTreeObserver
+                if (o.isAlive) o.removeOnPreDrawListener(this)
+                hs.scrollTo(cx, 0)
+                return true
+            }
+        })
+        return hs
+    }
+
+    private fun pageGameHub(pkg: String): View {
+        val a = apps.firstOrNull { it.pkg == pkg }
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(16), dp(14), dp(16), dp(18))
+        if (a == null || pkg !in selected) {
+            col.addView(tv("Game ini tidak ada di perpustakaan atau belum terpasang.", 12f, Pal.WARN, true))
+            col.addView(btn("Kembali", true, Ic.HOME) { openGame = null; updateBack(); render() }, lpTop(10))
+            return col
+        }
+        val acc = GameArt.accent(this, pkg)
+        withAccent(acc) {
+            col.addView(hubTop(a))
+            val two = LinearLayout(this)
+            val left = LinearLayout(this)
+            left.orientation = LinearLayout.VERTICAL
+            val right = LinearLayout(this)
+            right.orientation = LinearLayout.VERTICAL
+            left.addView(hubStatsCard(a))
+            val ls = lastSessionCard("ls_" + a.pkg)
+            if (ls != null) left.addView(ls, lpTop(12))
+            else {
+                val nc = card(12)
+                nc.addView(tv("Sesi terakhir", 12f, Pal.TEXT, true))
+                nc.addView(sNote("Belum ada sesi tercatat untuk game ini. Mainkan lewat tombol MAIN dengan layanan aktif, lalu ringkasannya muncul di sini."), lpTop(4))
+                left.addView(nc, lpTop(12))
+            }
+            right.addView(hubModeCard(a))
+            right.addView(hubArtCard(a), lpTop(12))
+            right.addView(hubManageCard(a), lpTop(12))
+            two.addView(left, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(7) })
+            two.addView(right, LinearLayout.LayoutParams(0, -2, 1.1f).apply { leftMargin = dp(7) })
+            col.addView(two, lpTop(14))
+        }
+        return col
+    }
+
+    private fun hubTop(a: AppItem): View {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.addView(btn("Kembali", false, Ic.HOME) { openGame = null; updateBack(); render() })
+        val hero = LinearLayout(this)
+        hero.gravity = Gravity.CENTER_VERTICAL
+        hero.setPadding(dp(4), dp(14), dp(4), dp(4))
+        val ic = ImageView(this)
+        ic.setImageDrawable(a.icon)
+        ic.clipRound(dpf(16))
+        hero.addView(ic, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
+        val t = LinearLayout(this)
+        t.orientation = LinearLayout.VERTICAL
+        val title = tv(a.label, 28f, Color.WHITE, true)
+        title.maxLines = 2
+        title.setShadowLayer(dp(6).toFloat(), 0f, dp(2).toFloat(), 0xAA000000.toInt())
+        t.addView(title)
+        t.addView(tv(a.pkg, 10f, 0x99FFFFFF.toInt()), lpTop(2))
+        t.addView(tv(HubLogic.playLine(todayMsOf(a.pkg), weekMsOf(a.pkg)), 11.5f, 0xDDFFFFFF.toInt()), lpTop(6))
+        t.addView(tv(HubLogic.agoText(System.currentTimeMillis(), hubLast[a.pkg] ?: 0L), 10.5f, 0xAAFFFFFF.toInt()), lpTop(2))
+        hero.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        hero.addView(btn("MAIN", true, Ic.PLAY) { playGame(a.pkg) })
+        box.addView(hero)
+        return box
+    }
+
+    private fun hubStatsCard(a: AppItem): View {
+        val c = card(14)
+        val h = tv("Statistik bermain", 13f, Pal.TEXT, true)
+        h.iconStart(Ic.CHART, 16, Skin.a, 8)
+        c.addView(h)
+        val days = statsCache
+        if (!Perm.usage(this)) {
+            c.addView(sNote("Butuh izin 'Akses penggunaan' supaya waktu main bisa dihitung."), lpTop(6))
+            c.addView(btn("Beri izin", true, Ic.LOCK) {
+                safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), appDetails(), "Cari 'Akses penggunaan' (Special app access) di Pengaturan lalu izinkan Game Space")
+            }, lpTop(8))
+            return c
+        }
+        if (days == null || days.isEmpty()) { c.addView(sNote("Memuat..."), lpTop(6)); return c }
+        val vals = days.map { it.perPkg[a.pkg] ?: 0L }
+        val week = vals.sum()
+        val nums = LinearLayout(this)
+        fun big(label: String, v: String, color: Int): View {
+            val b = LinearLayout(this)
+            b.orientation = LinearLayout.VERTICAL
+            b.addView(tv(v, 20f, color, true))
+            b.addView(tv(label, 10f, Pal.MUTED))
+            return b
+        }
+        nums.addView(big("Hari ini", PlayLogic.fmt(vals.last()), Skin.a), lpW(0))
+        nums.addView(big("7 hari", PlayLogic.fmt(week), Pal.TEXT), lpW(0))
+        nums.addView(big("Rata-rata/hari", PlayLogic.fmt(week / vals.size), Pal.TEXT), lpW(0))
+        c.addView(nums, lpTop(8))
+        val mx = vals.maxOrNull() ?: 0L
+        val tz = java.util.TimeZone.getDefault()
+        val bars = LinearLayout(this)
+        bars.gravity = Gravity.BOTTOM
+        val maxH = dp(54)
+        for (i in vals.indices) {
+            val isToday = i == vals.size - 1
+            val frac = if (mx <= 0L || vals[i] <= 0L) 0f else Math.max(0.06f, vals[i].toFloat() / mx.toFloat())
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER_HORIZONTAL
+            val bar = View(this)
+            bar.background = if (frac <= 0f) rbox(0x22FFFFFF, dpf(3)) else if (isToday) gbox(Skin.a, Skin.b, dpf(5), GradientDrawable.Orientation.BOTTOM_TOP) else rbox(alpha(Skin.a, 0x80), dpf(5))
+            col.addView(bar, LinearLayout.LayoutParams(dp(16), if (frac <= 0f) dp(3) else Math.max(dp(4), (maxH * frac).toInt())).apply { bottomMargin = dp(3) })
+            val d = tv(if (isToday) "Ini" else PlayLogic.dayName(days[i].start, tz), 9.5f, if (isToday) Skin.a else Pal.MUTED, isToday)
+            d.gravity = Gravity.CENTER
+            col.addView(d)
+            bars.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        c.addView(bars, lpTop(10))
+        return c
+    }
+
+    private fun hubModeCard(a: AppItem): View {
+        val c = card(14)
+        val h = tv("Mode & performa", 13f, Pal.TEXT, true)
+        h.iconStart(Ic.ZAP, 16, Skin.a, 8)
+        c.addView(h)
+        c.addView(gameModeRow(a.pkg), lpTop(8))
+        c.addView(dexLine(a), lpTop(10))
+        val row = LinearLayout(this)
+        row.addView(btn("Optimasi dex2oat", false, Ic.ZAP) { dexConfirm(listOf(a), false) }, lpW(3))
+        row.addView(btn("Tampilan & renderer", false, Ic.GEAR) { gameDialog(a) }, lpW(3))
+        c.addView(row, lpTop(8))
+        return c
+    }
+
+    private fun accentPicker(pkg: String): View {
+        val cur = Prefs.int(this, "ga_$pkg", 0)
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val auto = tv("Auto", 11f, if (cur == 0) Color.WHITE else Pal.MUTED, cur == 0)
+        auto.setPadding(dp(12), dp(6), dp(12), dp(6))
+        auto.background = if (cur == 0) gbox(Skin.a, Skin.b, dpf(12)) else rbox(0x1AFFFFFF, dpf(12), 0x33FFFFFF, 1)
+        auto.setOnClickListener { Prefs.setInt(this, "ga_$pkg", 0); backdropKey = ""; render() }
+        row.addView(auto, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
+        for (i in ArtLogic.PRESETS.indices) {
+            val sel = cur == i + 1
+            val v = View(this)
+            val d = GradientDrawable()
+            d.shape = GradientDrawable.OVAL
+            d.setColor(ArtLogic.PRESETS[i])
+            d.setStroke(dp(if (sel) 3 else 1), if (sel) Color.WHITE else 0x66FFFFFF)
+            v.background = d
+            v.setOnClickListener { Prefs.setInt(this, "ga_$pkg", i + 1); backdropKey = ""; render() }
+            row.addView(v, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
+        }
+        val hs = android.widget.HorizontalScrollView(this)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.addView(row)
+        return hs
+    }
+
+    private fun hubArtCard(a: AppItem): View {
+        val pkg = a.pkg
+        val c = card(14)
+        val h = tv("Foto latar game", 13f, Pal.TEXT, true)
+        h.iconStart(Ic.IMAGE, 16, Skin.a, 8)
+        c.addView(h)
+        val has = GameArt.has(this, pkg)
+        c.addView(sNote(if (has) "Foto ini jadi latar dashboard game ini dan seluruh aplikasi saat game ini difokuskan."
+            else "Pilih foto dari galeri sebagai latar dashboard game ini. Tanpa foto, warna aksen diambil dari ikon game."), lpTop(4))
+        val row = LinearLayout(this)
+        row.addView(btn(if (has) "Ganti foto" else "Pilih foto", true, Ic.IMAGE) { pickGameArt(pkg) }, lpW(3))
+        if (has) row.addView(btn("Hapus foto", false, Ic.TRASH) { GameArt.clear(this, pkg); backdropKey = ""; render() }, lpW(3))
+        c.addView(row, lpTop(8))
+        if (has) {
+            c.addView(sTitle("Fokus potongan kiri-kanan"), lpTop(12))
+            c.addView(pillGrid(listOf("Kiri", "Tengah", "Kanan"), Prefs.int(this, "gfx_$pkg", 1), 3) { Prefs.setInt(this, "gfx_$pkg", it); backdropKey = ""; render() }, lpTop(6))
+            c.addView(sTitle("Fokus potongan atas-bawah"), lpTop(10))
+            c.addView(pillGrid(listOf("Atas", "Tengah", "Bawah"), Prefs.int(this, "gfy_$pkg", 1), 3) { Prefs.setInt(this, "gfy_$pkg", it); backdropKey = ""; render() }, lpTop(6))
+        }
+        c.addView(sTitle("Warna aksen"), lpTop(12))
+        c.addView(accentPicker(pkg), lpTop(8))
+        return c
+    }
+
+    private fun hubManageCard(a: AppItem): View {
+        val c = card(14)
+        val h = tv("Kelola", 13f, Pal.TEXT, true)
+        h.iconStart(Ic.GEAR, 16, Skin.a, 8)
+        c.addView(h)
+        c.addView(btn("Hapus dari perpustakaan", false, Ic.TRASH) {
+            AlertDialog.Builder(this).setTitle("Hapus dari perpustakaan?")
+                .setMessage(a.label + " dihapus dari daftar game. Foto latar dan pengaturannya tetap tersimpan bila Anda menambahkannya lagi.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Hapus") { _, _ -> selected.remove(a.pkg); Prefs.setGames(this, selected); openGame = null; updateBack(); render() }
+                .show()
+        }, lpTop(8))
         return c
     }
 
@@ -2164,6 +2566,11 @@ class MainActivity : Activity() {
     }
 
     private fun changelog(): String =
+        "v3.0\n" +
+        " • Dashboard baru bergaya game launcher: Beranda berupa carousel game dengan foto, dan game yang difokuskan mengganti latar serta warna aksen seluruh aplikasi\n" +
+        " • Dashboard khusus tiap game: foto latar sendiri (dengan fokus potongan), warna aksen otomatis dari foto atau pilihan manual, statistik bermain, sesi terakhir, mode, optimasi dex2oat, dan pengaturan tampilan per game\n" +
+        " • Game diurutkan dari yang terakhir dimainkan; kartu menampilkan foto dan waktu terakhir main. Ketuk kartu untuk memfokuskan, ketuk lagi atau tekan lama untuk membuka dashboard game\n" +
+        " • Kartu dan latar di semua tab ikut tampilan baru (kaca transparan di atas foto). Tombol Dashboard ada di tiap game pada tab Game\n\n" +
         "v2.0\n" +
         " • Intro saat membuka aplikasi: video animasi Game Space, di-crop memenuhi layar, ketuk untuk melewati. Bisa dimatikan atau dibisukan di Info\n" +
         " • Redup otomatis kini punya 2 mode: Biasa (seperti sebelumnya) dan Video + FPS 60. Saat idle layar redup, FPS turun ke 60, dan satu video pilihan Anda (dibaca dari file) diputar berulang dengan suara. Keterangan di bagian bawah: geser ke atas untuk membuka atau melanjutkan game\n" +
