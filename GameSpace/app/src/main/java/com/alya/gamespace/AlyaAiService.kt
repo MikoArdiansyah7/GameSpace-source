@@ -434,6 +434,105 @@ class AlyaAiService : Service(), PanelCallbacks {
         mainH.post { l.setActive(on) }
     }
 
+    // ───────── Bar Cepat: pil tombol pintas di dekat knob ─────────
+    private var quickBar: LinearLayout? = null
+    private val quickCells = ArrayList<Pair<String, FrameLayout>>()
+    private val quickClose = Runnable { hideQuickBar() }
+
+    private fun onKnobTap() {
+        if (Prefs.int(this, "knob_tap", 0) == 1) { if (quickBar != null) hideQuickBar() else showQuickBar() } else openPanel()
+    }
+
+    private fun quickStyle(cell: View, on: Boolean) {
+        cell.background = if (on) rbox(alpha(Skin.a, 90), dpf(21), Skin.a, 2) else rbox(0x22FFFFFF, dpf(21), 0x33FFFFFF, 1)
+    }
+
+    private fun refreshQuickBar() {
+        for ((id, cell) in quickCells) { val it = QuickLogic.item(id); quickStyle(cell, it != null && !it.action && isOn(id)) }
+    }
+
+    private fun armQuickClose() { mainH.removeCallbacks(quickClose); mainH.postDelayed(quickClose, 6000) }
+
+    private fun showQuickBar() {
+        hideQuickBar()
+        val ids = QuickLogic.parse(Prefs.str(this, "qb_items"))
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setPadding(dp(8), dp(6), dp(8), dp(6))
+        bar.background = rbox(0xEE14122B.toInt(), dpf(27), 0x66FFFFFF, 1)
+        quickCells.clear()
+        for (id in ids) {
+            val item = QuickLogic.item(id) ?: continue
+            val cell = FrameLayout(this)
+            cell.addView(IconView(this, QuickIcons.of(id), Pal.TEXT), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            cell.setOnClickListener { quickTap(id) }
+            cell.setOnLongClickListener { toast(item.label); true }
+            bar.addView(cell, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(3); marginEnd = dp(3) })
+            quickCells.add(Pair(id, cell))
+        }
+        val sep = View(this)
+        sep.setBackgroundColor(0x33FFFFFF)
+        bar.addView(sep, LinearLayout.LayoutParams(dp(1), dp(24)).apply { marginStart = dp(4); marginEnd = dp(4) })
+        val full = FrameLayout(this)
+        full.addView(IconView(this, Ic.GAMES, Skin.a), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        full.background = rbox(0x1AFFFFFF, dpf(21), Skin.a, 1)
+        full.setOnClickListener { hideQuickBar(); openPanel() }
+        full.setOnLongClickListener { toast("Panel penuh"); true }
+        bar.addView(full, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(3) })
+        refreshQuickBar()
+        bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val bw = bar.measuredWidth
+        val bh = bar.measuredHeight
+        val k = knobLp
+        val kx = k?.x ?: (screenW() / 2 - dp(20))
+        val ky = k?.y ?: dp(12)
+        var x = kx + dp(20) - bw / 2
+        x = x.coerceIn(dp(6), Math.max(dp(6), screenW() - bw - dp(6)))
+        var y = ky + dp(26) + dp(8)
+        if (y + bh > screenH() - dp(8)) y = Math.max(dp(6), ky - bh - dp(8))
+        val lp = baseLp(-2, -2, fUi or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
+        lp.x = x; lp.y = y
+        bar.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) hideQuickBar(); false }
+        try { wm.addView(bar, lp) } catch (_: Throwable) { return }
+        quickBar = bar
+        alignWindow(bar, lp, x, y)
+        armQuickClose()
+    }
+
+    private fun quickTap(id: String) {
+        ownTouch()
+        val item = QuickLogic.item(id) ?: return
+        if (item.action) {
+            hideQuickBar()
+            mainH.postDelayed({ onAction(id) }, 250)       // bar hilang dulu supaya tidak ikut tertangkap (mis. screenshot)
+        } else {
+            onToggle(id, !isOn(id))
+            refreshQuickBar()
+            armQuickClose()
+        }
+    }
+
+    private fun hideQuickBar() {
+        mainH.removeCallbacks(quickClose)
+        quickBar?.let { try { wm.removeView(it) } catch (_: Throwable) {} }
+        quickBar = null
+        quickCells.clear()
+    }
+
+    /** Tutup otomatis saat game dibuka: aplikasi bertanda Auto di Manajer Proses yang sedang berjalan (bukan daftar aman atau dilindungi). Dipanggil di bgH. */
+    private fun closeAutoApps(game: String) {
+        if (!Prefs.bool(this, "pm_on", true)) return
+        val auto = Prefs.strSet(this, "pm_auto")
+        if (auto.isEmpty()) return
+        val running = Procs.snapshot() ?: return
+        val list = ProcLogic.closeList(auto, running, Prefs.strSet(this, "pm_safe"), Procs.protect(this, game), game)
+        if (list.isEmpty()) return
+        val n = Procs.forceStop(list)
+        ActionLog.add("Tutup otomatis saat game dibuka: " + list.joinToString())
+        announce("Menutup $n aplikasi di latar untuk game ini", 0, Ic.ROCKET)
+    }
+
     /** Pengingat istirahat: tiap kelipatan waktu main nonstop (diatur di Info), tampil sebagai banner di atas game. */
     private fun checkBreak() {
         val min = Prefs.int(this, "brk_min", 0)
@@ -646,6 +745,7 @@ class AlyaAiService : Service(), PanelCallbacks {
                 if (n > 0) announce("$n app dibatasi di latar selama kamu main (dipulihkan otomatis)", 0, Ic.BLOCK)
                 else if (n == 0) announce("Tidak ada app lain yang perlu dibatasi", 0, Ic.BLOCK)
             }
+            closeAutoApps(pkg)
         }
         panel?.sync()
     }
@@ -666,7 +766,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         val wasIdle = idle
         val saved = dimSaved
         idle = false; dimSaved = null; thermalLimited = false; lastCap = -1
-        hideIdleVideo(false)
+        hideIdleVideo(false); hideQuickBar()
         if (!Prefs.bool(this, "always", false) && !recRgbOn()) hideKnob()
         panel?.sync(); updateNotif()
         bgH.post {
@@ -713,7 +813,7 @@ class AlyaAiService : Service(), PanelCallbacks {
                     if (hudDrag() && moved) { Prefs.setInt(this, "knob_x", knobX); Prefs.setInt(this, "knob_y", knobY) }
                     else if (!moved && !opened) {
                         val h = hudView
-                        if (isKnob || (h != null && Math.abs(e.x - h.gapCx) < dp(22))) openPanel()
+                        if (isKnob || (h != null && Math.abs(e.x - h.gapCx) < dp(22))) onKnobTap()
                     }
                 }
             }
@@ -902,6 +1002,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         "Injector: " + ComboClient.state + if (!ComboClient.ready()) "  (butuh Shizuku)" else ""
 
     private fun openPanel() {
+        hideQuickBar()
         if (panelOpen) return
         val w = panelWidth()
         val existing = panel
@@ -1388,7 +1489,7 @@ class AlyaAiService : Service(), PanelCallbacks {
         NetWatch.stop()
         if (game != null) finishSession(false)
         bgH.removeCallbacksAndMessages(null)
-        closePanel(false); hideHud(); hidePcHud(); hideKnob(); hideWatcher(); hideCombo(); hideAutoTap(); hideIdleVideo(false); setGuard(false); hideBanner(); hideConsent()
+        closePanel(false); hideHud(); hidePcHud(); hideKnob(); hideWatcher(); hideCombo(); hideAutoTap(); hideIdleVideo(false); hideQuickBar(); setGuard(false); hideBanner(); hideConsent()
         editor?.close(); editor = null
         st["cross"] = false; applyCross()
         val g = game

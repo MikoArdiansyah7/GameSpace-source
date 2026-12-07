@@ -6,6 +6,8 @@ object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("gamespace", Context.MODE_PRIVATE)
     fun games(c: Context): Set<String> = p(c).getStringSet("games", emptySet())!!.toSet()
     fun setGames(c: Context, s: Set<String>) = p(c).edit().putStringSet("games", s).apply()
+    fun strSet(c: Context, k: String): Set<String> = p(c).getStringSet(k, emptySet())!!.toSet()
+    fun setStrSet(c: Context, k: String, s: Set<String>) = p(c).edit().putStringSet(k, s).apply()
     fun long(c: Context, k: String, d: Long) = p(c).getLong(k, d)
     fun setLong(c: Context, k: String, v: Long) = p(c).edit().putLong(k, v).apply()
     fun int(c: Context, k: String, d: Int) = p(c).getInt(k, d)

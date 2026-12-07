@@ -640,6 +640,7 @@ class MainActivity : Activity() {
         val lib = ArrayList<AppItem>()
         for (a in apps) if (a.pkg in selected) lib.add(a)
         if (lib.isNotEmpty()) col.addView(dexCard(lib), lpTop(12))
+        col.addView(procCard(), lpTop(12))
         col.addView(sectionTitle("Perpustakaan"), lpTop(12))
         if (lib.isEmpty()) col.addView(tv("Belum ada game. Pilih dari daftar di bawah.", 11f, Pal.MUTED), lpTop(4))
         for (a in lib) col.addView(libRow(a), lpTop(6))
@@ -985,6 +986,18 @@ class MainActivity : Activity() {
         set.addView(switchRow("Suara intro", "Mainkan suara dari video intro", "intro_sound", true))
         set.addView(btn("Putar intro sekarang", false, Ic.PLAY) { showIntro() }, lpTop(6))
         set.addView(switchRow("Knob berwarna RGB saat merekam layar", "Knob (tombol panel Space) berganti warna dan tetap tampil selama perekaman layar berjalan, supaya kelihatan sekilas bahwa sedang merekam", "knob_rgb", true))
+        set.addView(tv("Saat knob diketuk", 12.5f, Pal.TEXT, true), lpTop(12))
+        val kt = Prefs.int(this, "knob_tap", 0).coerceIn(0, 1)
+        set.addView(pillGrid(listOf("Panel penuh", "Bar cepat"), kt, 2) { Prefs.setInt(this, "knob_tap", it); render() }, lpTop(6))
+        set.addView(sNote(if (kt == 0) "Panel penuh: semua tab dan pengaturan."
+            else "Bar cepat: pil kecil di dekat knob berisi tombol pintas pilihan Anda. Tombol 'Panel penuh' di ujungnya membuka panel, dan menggeser knob tetap membuka panel penuh."), lpTop(6))
+        if (kt == 1) {
+            val cur = QuickLogic.parse(Prefs.str(this, "qb_items"))
+            set.addView(tv("Isi bar cepat (maksimal " + QuickLogic.MAX + ")", 12.5f, Pal.TEXT, true), lpTop(10))
+            set.addView(multiPills(QuickLogic.ALL.map { it.label }, QuickLogic.ALL.map { it.id in cur }, 3) { i ->
+                Prefs.setStr(this, "qb_items", QuickLogic.encode(QuickLogic.toggle(cur, QuickLogic.ALL[i].id))); render()
+            }, lpTop(6))
+        }
         set.addView(tv("Pengingat istirahat (menit)", 12.5f, Pal.TEXT, true), lpTop(12))
         val brkVals = intArrayOf(0, 30, 45, 60, 90, 120)
         val brkCur = brkVals.indexOf(Prefs.int(this, "brk_min", 0)).let { if (it < 0) 0 else it }
@@ -2176,6 +2189,8 @@ class MainActivity : Activity() {
             Pair("Perekam layar", "Android 8.0+. Suara internal Android 10+. Android 14+: izin langsung 'seluruh layar'. Simpan ke Movies/GameSpace di Android 10+ (Android 8-9: folder aplikasi)."),
             Pair("Tile Pengaturan Cepat 'Rekam Layar'", "Android 8.0+ (teks keterangan tile Android 10+)."),
             Pair("Statistik waktu bermain", "Android 8.0+. Butuh izin 'Akses penggunaan'."),
+            Pair("Bar Cepat (overlay ringkas di dekat knob)", "Android 8.0+. Butuh izin 'Tampil di atas aplikasi lain'."),
+            Pair("Manajer proses dan tutup otomatis saat game dibuka", "Android 8.0+. Butuh Shizuku aktif (memakai ps dan force-stop)."),
             Pair("Dashboard game dan foto latar", "Android 8.0+. Foto dipilih lewat pemilih foto sistem lalu disimpan di dalam aplikasi."),
             Pair("Cadangkan pengaturan", "Android 8.0+."),
             Pair("Pembaruan di dalam aplikasi", "Android 8.0+. Butuh izin 'Pasang aplikasi tidak dikenal'."))
@@ -2558,6 +2573,149 @@ class MainActivity : Activity() {
         return c
     }
 
+    // ───────── Bar Cepat: pengaturan ─────────
+    private fun multiPills(labels: List<String>, on: List<Boolean>, perRow: Int, onPick: (Int) -> Unit): View {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        var i = 0
+        while (i < labels.size) {
+            val row = LinearLayout(this)
+            for (j in i until i + perRow) {
+                if (j < labels.size) {
+                    val sel = on[j]
+                    val t = tv(labels[j], 11f, if (sel) Color.WHITE else Pal.TEXT, true)
+                    t.gravity = Gravity.CENTER; t.maxLines = 1
+                    t.setPadding(0, dp(8), 0, dp(8))
+                    t.background = if (sel) gbox(Skin.a, Skin.b, dpf(12)) else rbox(0x1AFFFFFF, dpf(12), 0x33FFFFFF, 1)
+                    t.setOnClickListener { onPick(j) }
+                    row.addView(t, lpW(3))
+                } else row.addView(View(this), lpW(3))
+            }
+            col.addView(row, lpTop(if (i == 0) 0 else 6))
+            i += perRow
+        }
+        return col
+    }
+
+    // ───────── Manajer proses ─────────
+    private var procData: List<Pair<String, Long>>? = null
+    private var procAll: Map<String, Long> = emptyMap()
+    private var procAt = 0L
+    private var procLoading = false
+    private var procMsg = ""
+
+    private fun loadProcs(force: Boolean) {
+        if (procLoading || !Sh.granted()) return
+        if (!force && procData != null && System.currentTimeMillis() - procAt < 20_000L) return
+        procLoading = true
+        Thread {
+            val snap = Procs.snapshot()
+            runOnUiThread {
+                procLoading = false
+                procAt = System.currentTimeMillis()
+                if (snap == null) { procData = null; procAll = emptyMap(); procMsg = "Tidak bisa membaca daftar proses (pastikan Shizuku aktif dan diizinkan)" }
+                else { procAll = snap; procData = ProcLogic.rank(snap, Procs.protect(this, ""), 14); procMsg = "" }
+                if (!isFinishing && tab == 1) render()
+            }
+        }.start()
+    }
+
+    private fun toggleProcList(key: String, pkg: String) {
+        val s = LinkedHashSet(Prefs.strSet(this, key))
+        if (pkg in s) s.remove(pkg) else s.add(pkg)
+        Prefs.setStrSet(this, key, s)
+        // Auto dan Aman saling meniadakan
+        val other = if (key == "pm_auto") "pm_safe" else "pm_auto"
+        if (pkg in s) { val o = LinkedHashSet(Prefs.strSet(this, other)); if (o.remove(pkg)) Prefs.setStrSet(this, other, o) }
+        render()
+    }
+
+    private fun closeProcs(pkgs: List<String>) {
+        if (pkgs.isEmpty()) { Toast.makeText(this, "Tidak ada yang perlu ditutup", Toast.LENGTH_SHORT).show(); return }
+        Thread {
+            val n = Procs.forceStop(pkgs)
+            val snap = Procs.snapshot()
+            runOnUiThread {
+                Toast.makeText(this, "$n aplikasi ditutup", Toast.LENGTH_SHORT).show()
+                if (snap != null) { procAll = snap; procData = ProcLogic.rank(snap, Procs.protect(this, ""), 14); procAt = System.currentTimeMillis() }
+                if (!isFinishing && tab == 1) render()
+            }
+        }.start()
+    }
+
+    private fun closeAllProcs() {
+        val list = ProcLogic.closeAll(procAll, Prefs.strSet(this, "pm_safe"), Procs.protect(this, ""), "")
+        if (list.isEmpty()) { Toast.makeText(this, "Tidak ada aplikasi yang bisa ditutup", Toast.LENGTH_SHORT).show(); return }
+        var total = 0L
+        for (p in list) total += procAll[p] ?: 0L
+        AlertDialog.Builder(this).setTitle("Tutup semua?")
+            .setMessage(list.size.toString() + " aplikasi akan dihentikan paksa (sekitar " + ProcLogic.fmtMem(total) + " RAM). Yang bertanda Aman tidak ikut ditutup.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Tutup") { _, _ -> closeProcs(list) }
+            .show()
+    }
+
+    private fun procRow(pkg: String, kb: Long, isAuto: Boolean, isSafe: Boolean): View {
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(10), dp(6), dp(6), dp(6))
+        row.background = rbox(0x14FFFFFF, dpf(12), 0x22FFFFFF, 1)
+        val a = apps.firstOrNull { it.pkg == pkg }
+        val label = a?.label ?: try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Throwable) { pkg }
+        val img = ImageView(this)
+        img.setImageDrawable(a?.icon ?: try { packageManager.getApplicationIcon(pkg) } catch (_: Throwable) { null })
+        row.addView(img, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(10) })
+        val t = LinearLayout(this)
+        t.orientation = LinearLayout.VERTICAL
+        val nm = tv(label, 11.5f, Pal.TEXT, true)
+        nm.maxLines = 1; nm.ellipsize = TextUtils.TruncateAt.END
+        t.addView(nm)
+        t.addView(sNote(ProcLogic.fmtMem(kb)))
+        row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        fun chip(text: String, on: Boolean, click: () -> Unit): View {
+            val c = tv(text, 10.5f, if (on) Color.WHITE else Pal.TEXT, true)
+            c.setPadding(dp(10), dp(6), dp(10), dp(6))
+            c.background = if (on) gbox(Skin.a, Skin.b, dpf(10)) else rbox(0x1AFFFFFF, dpf(10), 0x33FFFFFF, 1)
+            c.setOnClickListener { click() }
+            return c
+        }
+        val mg = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }
+        row.addView(chip("Tutup", false) { closeProcs(listOf(pkg)) }, mg)
+        row.addView(chip("Auto", isAuto) { toggleProcList("pm_auto", pkg) }, mg)
+        row.addView(chip("Aman", isSafe) { toggleProcList("pm_safe", pkg) }, mg)
+        return row
+    }
+
+    private fun procCard(): View {
+        val c = card(14)
+        val head = tv("Manajer proses", 13f, Pal.TEXT, true)
+        head.iconStart(Ic.RAM, 16, Skin.a, 8)
+        c.addView(head)
+        c.addView(sNote("Aplikasi pihak ketiga yang sedang berjalan, urut dari pemakai RAM terbesar. Tutup = hentikan paksa. Auto = ditutup otomatis saat game dibuka. " +
+            "Aman = tidak pernah ditutup oleh Tutup semua maupun Auto."), lpTop(4))
+        if (!Sh.granted()) {
+            c.addView(tv("Butuh Shizuku aktif dan diizinkan.", 11f, Pal.WARN, true), lpTop(8))
+            return c
+        }
+        c.addView(switchRow("Tutup otomatis saat game dibuka", "Menghentikan aplikasi bertanda Auto yang sedang berjalan", "pm_on", true))
+        val auto = Prefs.strSet(this, "pm_auto")
+        val safe = Prefs.strSet(this, "pm_safe")
+        loadProcs(false)
+        val row = LinearLayout(this)
+        row.addView(btn(if (procLoading) "Memuat..." else "Muat ulang", false, Ic.REFRESH) { loadProcs(true); render() }, lpW(3))
+        row.addView(btn("Tutup semua", true, Ic.TRASH) { closeAllProcs() }, lpW(3))
+        c.addView(row, lpTop(8))
+        if (procMsg.isNotEmpty()) c.addView(tv(procMsg, 11f, Pal.WARN, true), lpTop(6))
+        val data = procData
+        if (data == null) { if (procMsg.isEmpty()) c.addView(sNote("Memuat daftar..."), lpTop(6)); return c }
+        if (data.isEmpty()) { c.addView(sNote("Tidak ada aplikasi pihak ketiga yang berjalan."), lpTop(6)); return c }
+        var total = 0L
+        for (d in data) total += d.second
+        c.addView(sNote(data.size.toString() + " aplikasi teratas  •  total " + ProcLogic.fmtMem(total)), lpTop(6))
+        for ((pkg, kb) in data) c.addView(procRow(pkg, kb, pkg in auto, pkg in safe), lpTop(6))
+        return c
+    }
+
     private fun restoreNow() {
         Thread {
             GameActions(this).restoreAll(null)
@@ -2566,6 +2724,9 @@ class MainActivity : Activity() {
     }
 
     private fun changelog(): String =
+        "v3.1\n" +
+        " • Bar Cepat: overlay ringkas berbentuk pil di dekat knob dengan tombol pintas pilihan Anda (overlay, HUD PC, rekam layar, screenshot, boost, redup sekarang, dan lainnya). Aktifkan di Info > Saat knob diketuk. Menggeser knob tetap membuka panel penuh\n" +
+        " • Manajer proses (tab Game): daftar aplikasi pihak ketiga yang sedang berjalan menurut pemakaian RAM, tombol Tutup, Auto (ditutup otomatis saat game dibuka), dan Aman (tidak pernah ditutup), plus Tutup semua\n\n" +
         "v3.0\n" +
         " • Dashboard baru bergaya game launcher: Beranda berupa carousel game dengan foto, dan game yang difokuskan mengganti latar serta warna aksen seluruh aplikasi\n" +
         " • Dashboard khusus tiap game: foto latar sendiri (dengan fokus potongan), warna aksen otomatis dari foto atau pilihan manual, statistik bermain, sesi terakhir, mode, optimasi dex2oat, dan pengaturan tampilan per game\n" +
